@@ -82,6 +82,10 @@ internal object MultiSourceHelper {
       best: ImageSource?,
       bestCached: ImageSource?,
   ): List<ImageSource> {
+    // Discord: a force-cached preview is never replaced by a probed disk-cache hit.
+    if (bestCached?.isForceCached == true) {
+      return emptyList()
+    }
     val viewArea = width * height * multiplier
     val bestCachedPrecision = bestCached?.let { source -> abs(1.0 - source.size / viewArea) }
     val diskCacheProbeSources = ArrayList<ImageSource>(sources.size)
@@ -108,7 +112,11 @@ internal object MultiSourceHelper {
       multiplier: Double,
   ): ImageSource? {
     val viewArea = width * height * multiplier
-    return sources.minByOrNull { source -> abs(1.0 - source.size / viewArea) }
+    // Discord: a force-cached source is only ever used as the cached preview, never as the main
+    // request.
+    return sources
+        .filterNot { source -> source.isForceCached }
+        .minByOrNull { source -> abs(1.0 - source.size / viewArea) }
   }
 
   private fun findBestCachedSourceForSize(
@@ -129,6 +137,12 @@ internal object MultiSourceHelper {
               isCached(source)
       ) {
         bestCachePrecision = precision
+        bestCached = source
+      }
+      // Discord: a force-cached source (e.g. a GIF, to avoid flicker) always wins as the cached
+      // preview.
+      if (source.isForceCached) {
+        bestCachePrecision = 0.0
         bestCached = source
       }
     }
