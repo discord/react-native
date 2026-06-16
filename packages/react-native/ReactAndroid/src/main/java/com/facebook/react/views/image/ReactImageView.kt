@@ -22,6 +22,7 @@ import android.graphics.Shader.TileMode
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.widget.Toast
 import com.facebook.common.internal.Supplier
 import com.facebook.common.references.CloseableReference
 import com.facebook.common.util.UriUtil
@@ -105,6 +106,7 @@ public class ReactImageView(
   private var scaleType = defaultValue()
   private var tileMode = defaultTileMode()
   private var isDirty = false
+  private var useSmallCache = false
   private var tilePostprocessor: TilePostprocessor? = null
   private var iterativeBoxBlurPostProcessor: IterativeBoxBlurPostProcessor? = null
   private var downloadListener: ReactImageDownloadListener<ImageInfo>? = null
@@ -124,6 +126,13 @@ public class ReactImageView(
   public fun updateCallerContext(callerContext: Any?) {
     if (this.callerContext != callerContext) {
       this.callerContext = callerContext
+      isDirty = true
+    }
+  }
+
+  public fun setUseSmallCache(useSmallCache: Boolean) {
+    if (this.useSmallCache != useSmallCache) {
+      this.useSmallCache = useSmallCache
       isDirty = true
     }
   }
@@ -461,6 +470,17 @@ public class ReactImageView(
     isDirty = false
   }
 
+  /**
+   * Discord: cache choice (useSmallCache) and the global [ReactImageRequestBuilderHook], applied to
+   * every request this view builds (main, low-res cached and disk-cache probe requests).
+   */
+  private fun applyDiscordRequestOptions(uri: Uri, imageRequestBuilder: ImageRequestBuilder) {
+    imageRequestBuilder.setCacheChoice(
+        if (useSmallCache) ImageRequest.CacheChoice.SMALL else ImageRequest.CacheChoice.DEFAULT
+    )
+    ReactImageRequestBuilderHook.apply(uri, imageRequestBuilder)
+  }
+
   private fun maybeUpdateViewFromRequest(doResize: Boolean) {
     val imageSource = this.imageSource ?: return
     val uri = imageSource.uri
@@ -490,6 +510,8 @@ public class ReactImageView(
     if (resizeMethod == ImageResizeMethod.NONE) {
       imageRequestBuilder.setDownsampleOverride(DownsampleMode.NEVER)
     }
+
+    applyDiscordRequestOptions(uri, imageRequestBuilder)
 
     val imageRequest: ImageRequest =
         ReactNetworkImageRequest.fromBuilderWithHeaders(imageRequestBuilder, headers, cacheControl)
@@ -524,6 +546,7 @@ public class ReactImageView(
           if (resizeMethod == ImageResizeMethod.NONE) {
             cachedImageRequestBuilder.setDownsampleOverride(DownsampleMode.NEVER)
           }
+          applyDiscordRequestOptions(cachedSource.uri, cachedImageRequestBuilder)
           cachedImageRequestBuilder.build()
         }
 
@@ -542,6 +565,7 @@ public class ReactImageView(
         if (resizeMethod == ImageResizeMethod.NONE) {
           diskCacheRequestBuilder.setDownsampleOverride(DownsampleMode.NEVER)
         }
+        applyDiscordRequestOptions(source.uri, diskCacheRequestBuilder)
         diskCacheRequests.add(
             ReactNetworkImageRequest.fromBuilderWithHeaders(
                 diskCacheRequestBuilder,
@@ -709,6 +733,12 @@ public class ReactImageView(
             !ReactNativeNewArchitectureFeatureFlags.enableBridgelessArchitecture()
     ) {
       RNLog.w(context as ReactContext, "ReactImageView: Image source \"$uri\" doesn't exist")
+
+      Toast.makeText(
+        context,
+        "Warning: Image source \"$uri\" doesn't exist",
+        Toast.LENGTH_SHORT)
+        .show();
     }
   }
 
