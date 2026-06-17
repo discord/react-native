@@ -55,9 +55,14 @@ void reorderInPlaceIfNeeded(std::vector<ShadowViewNodePair*>& pairs) noexcept {
 bool isHiddenWhenSlicing(const ShadowNode& shadowNode) {
   // T153547836: Disabled on Android because the mounting infrastructure
   // is not fully ready yet.
+  // Discord: on iOS, gated by useTraitHiddenOnIOS. When false, the view stays
+  // in the slice and is hidden via UIView.hidden = YES in
+  // updateLayoutMetrics: instead of being removed.
   return
 #ifdef ANDROID
       ReactNativeFeatureFlags::useTraitHiddenOnAndroid() &&
+#else
+      ReactNativeFeatureFlags::useTraitHiddenOnIOS() &&
 #endif
       shadowNode.getTraits().check(ShadowNodeTraits::Trait::Hidden);
 }
