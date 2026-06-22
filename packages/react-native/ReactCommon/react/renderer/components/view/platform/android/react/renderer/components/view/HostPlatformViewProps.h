@@ -43,6 +43,7 @@ class HostPlatformViewProps : public BaseViewProps {
 
   bool focusable{false};
   bool needsOffscreenAlphaCompositing{false};
+  bool preventClipping{false};
   bool renderToHardwareTextureAndroid{false};
   bool screenReaderFocusable{false};
 
