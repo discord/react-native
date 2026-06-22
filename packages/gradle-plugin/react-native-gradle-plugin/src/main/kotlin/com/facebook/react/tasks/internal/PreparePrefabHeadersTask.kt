@@ -98,5 +98,12 @@ abstract class PreparePrefabHeadersTask : DefaultTask() {
         patterns.include("boost/cstdint.hpp")
         patterns.include("boost/utility.hpp")
         patterns.include("boost/version.hpp")
+        // Discord: extra files for kv-storage
+        patterns.include("boost/*.hpp")
+        patterns.include("boost/align/**/*.hpp")
+        patterns.include("boost/container/**/*.hpp")
+        patterns.include("boost/lockfree/**/*.hpp")
+        patterns.include("boost/parameter/**/*.hpp")
+        patterns.include("boost/predef/**/*.hpp")
       }
 }
