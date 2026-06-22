@@ -123,6 +123,11 @@ public open class ReactViewManager : ReactClippingViewManager<ReactViewGroup>() 
 
     view.axOrderList = axOrderList
   }
+  
+  @ReactProp(name = "preventClipping")
+  public open fun setPreventClipping(view: ReactViewGroup, preventClipping: Boolean) {
+    view.preventClipping = preventClipping
+  }
 
   /**
    * Retained for binary compatibility with [ReactViewManager] subclasses.
