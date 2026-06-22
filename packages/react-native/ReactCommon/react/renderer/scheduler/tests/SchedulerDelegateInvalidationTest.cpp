@@ -140,6 +140,9 @@ class RecordingDelegate : public SchedulerDelegate {
       Tag /*unused*/,
       SurfaceId /*unused*/) override {}
   void schedulerDidClearPendingSnapshots() override {}
+  void schedulerMeasureAsyncOnUI(
+      const ShadowView& /*shadowView*/,
+      const std::function<void(folly::dynamic)>& /*callback*/) override {}
 
   int didFinishTransactionCount() const {
     return didFinishTransactionCount_;
