@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <unordered_map>
@@ -20,6 +21,7 @@ namespace facebook::react {
 
 struct AnimatedProps;
 
+class MountingCoordinator;
 class MountingTransaction;
 
 class FabricMountingManager final {
@@ -75,6 +77,10 @@ class FabricMountingManager final {
    * the UI thread pulls it at its next mount dispatch.
    */
   void onTransactionAvailable(SurfaceId surfaceId);
+
+  void scheduleMount(const std::shared_ptr<const MountingCoordinator>& mountingCoordinator);
+
+  void scheduleMountRunnable(std::function<void()> &&f);
 
   void dispatchCommand(const ShadowView &shadowView, const std::string &commandName, const folly::dynamic &args);
 
