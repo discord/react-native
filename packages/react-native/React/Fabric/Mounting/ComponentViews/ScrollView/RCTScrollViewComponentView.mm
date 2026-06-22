@@ -167,6 +167,10 @@ static CGFloat RCTWindowSafeAreaContentInset(CGFloat contentInset, CGFloat windo
   return (RCTScrollViewComponentView *)view;
 }
 
++ (BOOL)shouldBeRecycled {
+    return NO;
+}
+
 - (instancetype)initWithFrame:(CGRect)frame
 {
   if (self = [super initWithFrame:frame]) {
