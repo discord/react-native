@@ -72,6 +72,9 @@ class RecordingUIManagerDelegate : public UIManagerDelegate {
       Tag /*targetTag*/,
       SurfaceId /*surfaceId*/) override {}
   void uiManagerDidClearPendingSnapshots() override {}
+  void uiManagerMeasureAsyncOnUI(
+      const std::shared_ptr<const ShadowNode>& /*shadowNode*/,
+      const std::function<void(folly::dynamic)>& /*callback*/) override {}
 };
 
 } // namespace
