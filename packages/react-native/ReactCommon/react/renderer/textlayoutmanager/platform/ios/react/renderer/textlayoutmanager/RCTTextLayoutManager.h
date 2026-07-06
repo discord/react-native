@@ -42,6 +42,7 @@ using RCTTextLayoutFragmentEnumerationBlock =
 - (void)drawAttributedString:(const facebook::react::AttributedString &)attributedString
          paragraphAttributes:(facebook::react::ParagraphAttributes)paragraphAttributes
                        frame:(CGRect)frame
+                  viewBounds:(CGRect)viewBounds
            drawHighlightPath:(void (^_Nullable)(UIBezierPath *highlightPath))block;
 
 - (facebook::react::LinesMeasurements)
