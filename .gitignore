@@ -176,6 +176,10 @@ fix_*.patch
 
 # [Experimental] Generated TS type definitions
 /packages/**/types_generated/
+# Discord fork: the app installs react-native from a git tarball, so ship the
+# generated types with the source (regenerate with `yarn build-types --skip-snapshot`).
+!/packages/react-native/types_generated/
+!/packages/react-native/types_generated/**/vendor/
 
 # Python
 __pycache__/
