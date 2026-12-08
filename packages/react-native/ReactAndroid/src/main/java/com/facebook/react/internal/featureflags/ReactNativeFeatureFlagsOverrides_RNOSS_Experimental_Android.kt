@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<176cf7346c25c2a986f979725b5e65b3>>
+ * @generated SignedSource<<51c25ec7f47a2eb608be2696b0be8b90>>
  */
 
 /**
@@ -30,6 +30,8 @@ public open class ReactNativeFeatureFlagsOverrides_RNOSS_Experimental_Android : 
   override fun enableFlexboxAutoMinSizeInStrictMode(): Boolean = true
 
   override fun enableIOSExperimentalAutoFocusImplementation(): Boolean = true
+
+  override fun enableSchedulerDelegateInvalidation(): Boolean = true
 
   override fun preventShadowTreeCommitExhaustion(): Boolean = true
 }
