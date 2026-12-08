@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<90f271ea47f91e6a84979209b7b3d816>>
+ * @generated SignedSource<<b5a4c633d8a4d80dc2a1706b325da629>>
  */
 
 /**
@@ -64,6 +64,8 @@ class NativeReactNativeFeatureFlags
 
   bool disableViewPreallocationAndroid(jsi::Runtime& runtime);
 
+  double discordUiManagerOptimization(jsi::Runtime& runtime);
+
   bool enableAccessibilityOrder(jsi::Runtime& runtime);
 
   bool enableAccumulatedUpdatesInRawPropsAndroid(jsi::Runtime& runtime);
@@ -94,11 +96,15 @@ class NativeReactNativeFeatureFlags
 
   bool enableFabricLogs(jsi::Runtime& runtime);
 
+  bool enableFixForParentTagDuringReparenting(jsi::Runtime& runtime);
+
   bool enableFlexboxAutoMinSizeInStrictMode(jsi::Runtime& runtime);
 
   bool enableFollowUpMountItemDispatchAndroid(jsi::Runtime& runtime);
 
   bool enableIOSCompressedTextFrameAdjustment(jsi::Runtime& runtime);
+
+  bool enableIOSExperimentalAutoFocusImplementation(jsi::Runtime& runtime);
 
   bool enableIOSTextBaselineOffsetPerLine(jsi::Runtime& runtime);
 
@@ -192,6 +198,8 @@ class NativeReactNativeFeatureFlags
 
   bool redBoxV2IOS(jsi::Runtime& runtime);
 
+  bool runtimeCrashUiThreadUtils(jsi::Runtime& runtime);
+
   bool shouldPressibilityUseW3CPointerEventsForHover(jsi::Runtime& runtime);
 
   bool shouldTriggerResponderTransferOnScrollAndroid(jsi::Runtime& runtime);
@@ -216,9 +224,15 @@ class NativeReactNativeFeatureFlags
 
   bool useNestedScrollViewAndroid(jsi::Runtime& runtime);
 
+  bool usePullModelOnAndroid(jsi::Runtime& runtime);
+
   bool useSharedAnimatedBackend(jsi::Runtime& runtime);
 
+  bool useSilenceErrorSMMViewNotFound(jsi::Runtime& runtime);
+
   bool useTraitHiddenOnAndroid(jsi::Runtime& runtime);
+
+  bool useTraitHiddenOnIOS(jsi::Runtime& runtime);
 
   bool useTurboModuleInterop(jsi::Runtime& runtime);
 

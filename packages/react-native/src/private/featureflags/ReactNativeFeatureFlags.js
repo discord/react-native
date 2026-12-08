@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<8d10fda45e65d9fc7ecd1bb1cb8cb080>>
+ * @generated SignedSource<<ebfe086fb652f383e7414f9b34500356>>
  * @flow strict
  * @noformat
  */
@@ -62,6 +62,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   disableSubviewClippingAndroid: Getter<boolean>,
   disableTextLayoutManagerCacheAndroid: Getter<boolean>,
   disableViewPreallocationAndroid: Getter<boolean>,
+  discordUiManagerOptimization: Getter<number>,
   enableAccessibilityOrder: Getter<boolean>,
   enableAccumulatedUpdatesInRawPropsAndroid: Getter<boolean>,
   enableAndroidAutoOffscreenCompositingForElevation: Getter<boolean>,
@@ -77,9 +78,11 @@ export type ReactNativeFeatureFlags = Readonly<{
   enableFabricCommitBranching: Getter<boolean>,
   enableFabricCommitBranchingMergeOnMainThread: Getter<boolean>,
   enableFabricLogs: Getter<boolean>,
+  enableFixForParentTagDuringReparenting: Getter<boolean>,
   enableFlexboxAutoMinSizeInStrictMode: Getter<boolean>,
   enableFollowUpMountItemDispatchAndroid: Getter<boolean>,
   enableIOSCompressedTextFrameAdjustment: Getter<boolean>,
+  enableIOSExperimentalAutoFocusImplementation: Getter<boolean>,
   enableIOSTextBaselineOffsetPerLine: Getter<boolean>,
   enableIOSViewClipToPaddingBox: Getter<boolean>,
   enableImagePrefetchingAndroid: Getter<boolean>,
@@ -126,6 +129,7 @@ export type ReactNativeFeatureFlags = Readonly<{
   preventShadowTreeCommitExhaustion: Getter<boolean>,
   redBoxV2Android: Getter<boolean>,
   redBoxV2IOS: Getter<boolean>,
+  runtimeCrashUiThreadUtils: Getter<boolean>,
   shouldPressibilityUseW3CPointerEventsForHover: Getter<boolean>,
   shouldTriggerResponderTransferOnScrollAndroid: Getter<boolean>,
   skipActivityIdentityAssertionOnHostPause: Getter<boolean>,
@@ -138,8 +142,11 @@ export type ReactNativeFeatureFlags = Readonly<{
   useFabricInterop: Getter<boolean>,
   useNativeViewConfigsInBridgelessMode: Getter<boolean>,
   useNestedScrollViewAndroid: Getter<boolean>,
+  usePullModelOnAndroid: Getter<boolean>,
   useSharedAnimatedBackend: Getter<boolean>,
+  useSilenceErrorSMMViewNotFound: Getter<boolean>,
   useTraitHiddenOnAndroid: Getter<boolean>,
+  useTraitHiddenOnIOS: Getter<boolean>,
   useTurboModuleInterop: Getter<boolean>,
   useWindowDensityForDisplayMetricsAndroid: Getter<boolean>,
   viewCullingOutsetRatio: Getter<number>,
@@ -261,7 +268,7 @@ export const disableImageViewPreallocationAndroid: Getter<boolean> = createNativ
 /**
  * Prevent FabricMountingManager from reordering mountItems, which may lead to invalid state on the UI thread
  */
-export const disableMountItemReorderingAndroid: Getter<boolean> = createNativeFlagGetter('disableMountItemReorderingAndroid', false);
+export const disableMountItemReorderingAndroid: Getter<boolean> = createNativeFlagGetter('disableMountItemReorderingAndroid', true);
 /**
  * Force disable subview clipping for ReactViewGroup on Android
  */
@@ -275,13 +282,17 @@ export const disableTextLayoutManagerCacheAndroid: Getter<boolean> = createNativ
  */
 export const disableViewPreallocationAndroid: Getter<boolean> = createNativeFlagGetter('disableViewPreallocationAndroid', false);
 /**
+ * Select UIManager optimizations: 0 = none, 1 = preserve lazy properties, 2 = load view manager constants on demand.
+ */
+export const discordUiManagerOptimization: Getter<number> = createNativeFlagGetter('discordUiManagerOptimization', 0);
+/**
  * When enabled, the accessibilityOrder prop will propagate to native platforms and define the accessibility order.
  */
 export const enableAccessibilityOrder: Getter<boolean> = createNativeFlagGetter('enableAccessibilityOrder', false);
 /**
  * When enabled, Android will accumulate updates in rawProps to reduce the number of mounting instructions for cascading re-renders.
  */
-export const enableAccumulatedUpdatesInRawPropsAndroid: Getter<boolean> = createNativeFlagGetter('enableAccumulatedUpdatesInRawPropsAndroid', false);
+export const enableAccumulatedUpdatesInRawPropsAndroid: Getter<boolean> = createNativeFlagGetter('enableAccumulatedUpdatesInRawPropsAndroid', true);
 /**
  * When enabled, a View with reduced opacity that contains an elevated descendant is composited offscreen so the elevation shadow fades uniformly instead of rendering as banded per-primitive alpha.
  */
@@ -335,6 +346,10 @@ export const enableFabricCommitBranchingMergeOnMainThread: Getter<boolean> = cre
  */
 export const enableFabricLogs: Getter<boolean> = createNativeFlagGetter('enableFabricLogs', false);
 /**
+ * This feature flag enables a fix for reparenting fix in differentiator
+ */
+export const enableFixForParentTagDuringReparenting: Getter<boolean> = createNativeFlagGetter('enableFixForParentTagDuringReparenting', true);
+/**
  * Enables CSS Flexbox §4.5 automatic minimum sizing under strict layout conformance. When enabled, a flex item with an undefined main-axis `min-width`/`min-height` under strict conformance receives a content-derived minimum size (per spec) instead of an undefined (0) minimum. Defaults off so the behaviour can be ramped independently of strict conformance.
  */
 export const enableFlexboxAutoMinSizeInStrictMode: Getter<boolean> = createNativeFlagGetter('enableFlexboxAutoMinSizeInStrictMode', false);
@@ -346,6 +361,10 @@ export const enableFollowUpMountItemDispatchAndroid: Getter<boolean> = createNat
  * Adjusts iOS Text drawing frames for compressed explicit line heights.
  */
 export const enableIOSCompressedTextFrameAdjustment: Getter<boolean> = createNativeFlagGetter('enableIOSCompressedTextFrameAdjustment', false);
+/**
+ * Fixes #56595 by moving the autoFocus from didMoveToWindow to viewDidAppear
+ */
+export const enableIOSExperimentalAutoFocusImplementation: Getter<boolean> = createNativeFlagGetter('enableIOSExperimentalAutoFocusImplementation', false);
 /**
  * Applies base offset for each line of text separately on iOS.
  */
@@ -521,7 +540,7 @@ export const preparedTextCacheSize: Getter<number> = createNativeFlagGetter('pre
 /**
  * Enables a new mechanism in ShadowTree to prevent problems caused by multiple threads trying to commit concurrently. If a thread tries to commit a few times unsuccessfully, it will acquire a lock and try again.
  */
-export const preventShadowTreeCommitExhaustion: Getter<boolean> = createNativeFlagGetter('preventShadowTreeCommitExhaustion', false);
+export const preventShadowTreeCommitExhaustion: Getter<boolean> = createNativeFlagGetter('preventShadowTreeCommitExhaustion', true);
 /**
  * Use the redesigned RedBox error overlay on Android, styled to match the LogBox visual language.
  */
@@ -530,6 +549,10 @@ export const redBoxV2Android: Getter<boolean> = createNativeFlagGetter('redBoxV2
  * Use the redesigned RedBox error overlay on iOS, styled to match the LogBox visual language.
  */
 export const redBoxV2IOS: Getter<boolean> = createNativeFlagGetter('redBoxV2IOS', false);
+/**
+ * Instead of logging a soft exception crash the app in UiThreadUtils.
+ */
+export const runtimeCrashUiThreadUtils: Getter<boolean> = createNativeFlagGetter('runtimeCrashUiThreadUtils', false);
 /**
  * Function used to enable / disable Pressibility from using W3C Pointer Events for its hover callbacks
  */
@@ -579,13 +602,25 @@ export const useNativeViewConfigsInBridgelessMode: Getter<boolean> = createNativ
  */
 export const useNestedScrollViewAndroid: Getter<boolean> = createNativeFlagGetter('useNestedScrollViewAndroid', false);
 /**
+ * Use a pull model for mounting on Android. This is similar to what we do on iOS where the transaction is pulled on the main thread right before mounting.
+ */
+export const usePullModelOnAndroid: Getter<boolean> = createNativeFlagGetter('usePullModelOnAndroid', true);
+/**
  * Use shared animation backend in C++ Animated
  */
 export const useSharedAnimatedBackend: Getter<boolean> = createNativeFlagGetter('useSharedAnimatedBackend', false);
 /**
+ * Don't hard crash in SurfaceMountingManager when a view is not found. Instead, log a soft error.
+ */
+export const useSilenceErrorSMMViewNotFound: Getter<boolean> = createNativeFlagGetter('useSilenceErrorSMMViewNotFound', false);
+/**
  * Use Trait::hidden on Android
  */
 export const useTraitHiddenOnAndroid: Getter<boolean> = createNativeFlagGetter('useTraitHiddenOnAndroid', false);
+/**
+ * iOS only. When true (default), shadow nodes carrying ShadowNodeTraits::Trait::Hidden are filtered out of the mounting slice. When false, those nodes stay in the slice and are hidden via UIView.hidden = YES in updateLayoutMetrics:.
+ */
+export const useTraitHiddenOnIOS: Getter<boolean> = createNativeFlagGetter('useTraitHiddenOnIOS', true);
 /**
  * In Bridgeless mode, should legacy NativeModules use the TurboModule system?
  */

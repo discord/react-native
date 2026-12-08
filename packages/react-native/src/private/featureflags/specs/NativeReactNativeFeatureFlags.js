@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<2eb3f4a3dca013c51ad2913944855010>>
+ * @generated SignedSource<<f0ad21d3f7417f376b4ddcfbee9497f2>>
  * @flow strict
  * @noformat
  */
@@ -38,6 +38,7 @@ export interface Spec extends TurboModule {
   readonly disableSubviewClippingAndroid?: () => boolean;
   readonly disableTextLayoutManagerCacheAndroid?: () => boolean;
   readonly disableViewPreallocationAndroid?: () => boolean;
+  readonly discordUiManagerOptimization?: () => number;
   readonly enableAccessibilityOrder?: () => boolean;
   readonly enableAccumulatedUpdatesInRawPropsAndroid?: () => boolean;
   readonly enableAndroidAutoOffscreenCompositingForElevation?: () => boolean;
@@ -53,9 +54,11 @@ export interface Spec extends TurboModule {
   readonly enableFabricCommitBranching?: () => boolean;
   readonly enableFabricCommitBranchingMergeOnMainThread?: () => boolean;
   readonly enableFabricLogs?: () => boolean;
+  readonly enableFixForParentTagDuringReparenting?: () => boolean;
   readonly enableFlexboxAutoMinSizeInStrictMode?: () => boolean;
   readonly enableFollowUpMountItemDispatchAndroid?: () => boolean;
   readonly enableIOSCompressedTextFrameAdjustment?: () => boolean;
+  readonly enableIOSExperimentalAutoFocusImplementation?: () => boolean;
   readonly enableIOSTextBaselineOffsetPerLine?: () => boolean;
   readonly enableIOSViewClipToPaddingBox?: () => boolean;
   readonly enableImagePrefetchingAndroid?: () => boolean;
@@ -102,6 +105,7 @@ export interface Spec extends TurboModule {
   readonly preventShadowTreeCommitExhaustion?: () => boolean;
   readonly redBoxV2Android?: () => boolean;
   readonly redBoxV2IOS?: () => boolean;
+  readonly runtimeCrashUiThreadUtils?: () => boolean;
   readonly shouldPressibilityUseW3CPointerEventsForHover?: () => boolean;
   readonly shouldTriggerResponderTransferOnScrollAndroid?: () => boolean;
   readonly skipActivityIdentityAssertionOnHostPause?: () => boolean;
@@ -114,8 +118,11 @@ export interface Spec extends TurboModule {
   readonly useFabricInterop?: () => boolean;
   readonly useNativeViewConfigsInBridgelessMode?: () => boolean;
   readonly useNestedScrollViewAndroid?: () => boolean;
+  readonly usePullModelOnAndroid?: () => boolean;
   readonly useSharedAnimatedBackend?: () => boolean;
+  readonly useSilenceErrorSMMViewNotFound?: () => boolean;
   readonly useTraitHiddenOnAndroid?: () => boolean;
+  readonly useTraitHiddenOnIOS?: () => boolean;
   readonly useTurboModuleInterop?: () => boolean;
   readonly useWindowDensityForDisplayMetricsAndroid?: () => boolean;
   readonly viewCullingOutsetRatio?: () => number;

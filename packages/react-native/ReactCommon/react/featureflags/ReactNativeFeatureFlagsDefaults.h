@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<df6b063139f69a8d46f8dc3d0bcd5229>>
+ * @generated SignedSource<<b726ac1cb8d053f551d935dcf6990d65>>
  */
 
 /**
@@ -66,7 +66,7 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool disableMountItemReorderingAndroid() override {
-    return false;
+    return true;
   }
 
   bool disableSubviewClippingAndroid() override {
@@ -81,12 +81,16 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
     return false;
   }
 
+  double discordUiManagerOptimization() override {
+    return 0.0;
+  }
+
   bool enableAccessibilityOrder() override {
     return false;
   }
 
   bool enableAccumulatedUpdatesInRawPropsAndroid() override {
-    return false;
+    return true;
   }
 
   bool enableAndroidAutoOffscreenCompositingForElevation() override {
@@ -141,6 +145,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
     return false;
   }
 
+  bool enableFixForParentTagDuringReparenting() override {
+    return true;
+  }
+
   bool enableFlexboxAutoMinSizeInStrictMode() override {
     return false;
   }
@@ -150,6 +158,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool enableIOSCompressedTextFrameAdjustment() override {
+    return false;
+  }
+
+  bool enableIOSExperimentalAutoFocusImplementation() override {
     return false;
   }
 
@@ -326,7 +338,7 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool preventShadowTreeCommitExhaustion() override {
-    return false;
+    return true;
   }
 
   bool redBoxV2Android() override {
@@ -334,6 +346,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool redBoxV2IOS() override {
+    return false;
+  }
+
+  bool runtimeCrashUiThreadUtils() override {
     return false;
   }
 
@@ -385,12 +401,24 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
     return false;
   }
 
+  bool usePullModelOnAndroid() override {
+    return true;
+  }
+
   bool useSharedAnimatedBackend() override {
+    return false;
+  }
+
+  bool useSilenceErrorSMMViewNotFound() override {
     return false;
   }
 
   bool useTraitHiddenOnAndroid() override {
     return false;
+  }
+
+  bool useTraitHiddenOnIOS() override {
+    return true;
   }
 
   bool useTurboModuleInterop() override {

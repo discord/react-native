@@ -148,7 +148,7 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'none',
     },
     disableMountItemReorderingAndroid: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2024-10-26',
         description:
@@ -191,6 +191,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    discordUiManagerOptimization: {
+      defaultValue: 0,
+      metadata: {
+        dateAdded: '2026-10-15',
+        description:
+          'Select UIManager optimizations: 0 = none, 1 = preserve lazy properties, 2 = load view manager constants on demand.',
+        expectedReleaseValue: 2,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableAccessibilityOrder: {
       defaultValue: false,
       metadata: {
@@ -204,7 +215,7 @@ const definitions: FeatureFlagDefinitions = {
     },
     enableAccumulatedUpdatesInRawPropsAndroid: {
       dangerouslyExposeInPublicCppHeaders: true,
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2024-12-10',
         description:
@@ -352,6 +363,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    enableFixForParentTagDuringReparenting: {
+      defaultValue: true,
+      metadata: {
+        dateAdded: '2025-04-22',
+        description:
+          'This feature flag enables a fix for reparenting fix in differentiator',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     enableFlexboxAutoMinSizeInStrictMode: {
       defaultValue: false,
       metadata: {
@@ -384,6 +406,16 @@ const definitions: FeatureFlagDefinitions = {
         purpose: 'experimentation',
       },
       ossReleaseStage: 'none',
+    },
+    enableIOSExperimentalAutoFocusImplementation: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2025-11-19',
+        description: 'Fixes #56595 by moving the autoFocus from didMoveToWindow to viewDidAppear',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'experimental',
     },
     enableIOSTextBaselineOffsetPerLine: {
       defaultValue: false,
@@ -847,7 +879,7 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'none',
     },
     preventShadowTreeCommitExhaustion: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2025-07-23',
         description:
@@ -874,6 +906,16 @@ const definitions: FeatureFlagDefinitions = {
         dateAdded: '2026-03-25',
         description:
           'Use the redesigned RedBox error overlay on iOS, styled to match the LogBox visual language.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    runtimeCrashUiThreadUtils: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2025-12-11',
+        description: 'Instead of logging a soft exception crash the app in UiThreadUtils.',
         expectedReleaseValue: true,
         purpose: 'experimentation',
       },
@@ -1006,6 +1048,17 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'none',
     },
+    usePullModelOnAndroid: {
+      defaultValue: true,
+      metadata: {
+        dateAdded: '2025-03-12',
+        description:
+          'Use a pull model for mounting on Android. This is similar to what we do on iOS where the transaction is pulled on the main thread right before mounting.',
+        expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     useSharedAnimatedBackend: {
       dangerouslyExposeInPublicCppHeaders: true,
       defaultValue: false,
@@ -1017,12 +1070,34 @@ const definitions: FeatureFlagDefinitions = {
       },
       ossReleaseStage: 'canary',
     },
+    useSilenceErrorSMMViewNotFound: {
+      defaultValue: false,
+      metadata: {
+        dateAdded: '2026-01-30',
+        description:
+          'Don\'t hard crash in SurfaceMountingManager when a view is not found. Instead, log a soft error.',
+        expectedReleaseValue: false,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
     useTraitHiddenOnAndroid: {
       defaultValue: false,
       metadata: {
         dateAdded: '2025-10-09',
         description: 'Use Trait::hidden on Android',
         expectedReleaseValue: true,
+        purpose: 'experimentation',
+      },
+      ossReleaseStage: 'none',
+    },
+    useTraitHiddenOnIOS: {
+      defaultValue: true,
+      metadata: {
+        dateAdded: '2026-04-29',
+        description:
+          'iOS only. When true (default), shadow nodes carrying ShadowNodeTraits::Trait::Hidden are filtered out of the mounting slice. When false, those nodes stay in the slice and are hidden via UIView.hidden = YES in updateLayoutMetrics:.',
+        expectedReleaseValue: false,
         purpose: 'experimentation',
       },
       ossReleaseStage: 'none',

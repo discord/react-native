@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<56e127471f63e47798ec619e6fa56738>>
+ * @generated SignedSource<<5fc504acb60df1d88293638685709c99>>
  */
 
 /**
@@ -78,6 +78,10 @@ bool ReactNativeFeatureFlags::disableViewPreallocationAndroid() {
   return getAccessor().disableViewPreallocationAndroid();
 }
 
+double ReactNativeFeatureFlags::discordUiManagerOptimization() {
+  return getAccessor().discordUiManagerOptimization();
+}
+
 bool ReactNativeFeatureFlags::enableAccessibilityOrder() {
   return getAccessor().enableAccessibilityOrder();
 }
@@ -138,6 +142,10 @@ bool ReactNativeFeatureFlags::enableFabricLogs() {
   return getAccessor().enableFabricLogs();
 }
 
+bool ReactNativeFeatureFlags::enableFixForParentTagDuringReparenting() {
+  return getAccessor().enableFixForParentTagDuringReparenting();
+}
+
 bool ReactNativeFeatureFlags::enableFlexboxAutoMinSizeInStrictMode() {
   return getAccessor().enableFlexboxAutoMinSizeInStrictMode();
 }
@@ -148,6 +156,10 @@ bool ReactNativeFeatureFlags::enableFollowUpMountItemDispatchAndroid() {
 
 bool ReactNativeFeatureFlags::enableIOSCompressedTextFrameAdjustment() {
   return getAccessor().enableIOSCompressedTextFrameAdjustment();
+}
+
+bool ReactNativeFeatureFlags::enableIOSExperimentalAutoFocusImplementation() {
+  return getAccessor().enableIOSExperimentalAutoFocusImplementation();
 }
 
 bool ReactNativeFeatureFlags::enableIOSTextBaselineOffsetPerLine() {
@@ -334,6 +346,10 @@ bool ReactNativeFeatureFlags::redBoxV2IOS() {
   return getAccessor().redBoxV2IOS();
 }
 
+bool ReactNativeFeatureFlags::runtimeCrashUiThreadUtils() {
+  return getAccessor().runtimeCrashUiThreadUtils();
+}
+
 bool ReactNativeFeatureFlags::shouldPressibilityUseW3CPointerEventsForHover() {
   return getAccessor().shouldPressibilityUseW3CPointerEventsForHover();
 }
@@ -382,12 +398,24 @@ bool ReactNativeFeatureFlags::useNestedScrollViewAndroid() {
   return getAccessor().useNestedScrollViewAndroid();
 }
 
+bool ReactNativeFeatureFlags::usePullModelOnAndroid() {
+  return getAccessor().usePullModelOnAndroid();
+}
+
 bool ReactNativeFeatureFlags::useSharedAnimatedBackend() {
   return getAccessor().useSharedAnimatedBackend();
 }
 
+bool ReactNativeFeatureFlags::useSilenceErrorSMMViewNotFound() {
+  return getAccessor().useSilenceErrorSMMViewNotFound();
+}
+
 bool ReactNativeFeatureFlags::useTraitHiddenOnAndroid() {
   return getAccessor().useTraitHiddenOnAndroid();
+}
+
+bool ReactNativeFeatureFlags::useTraitHiddenOnIOS() {
+  return getAccessor().useTraitHiddenOnIOS();
 }
 
 bool ReactNativeFeatureFlags::useTurboModuleInterop() {

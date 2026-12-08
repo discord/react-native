@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<6887b671526bc8a3b0678e3e45b4e3b4>>
+ * @generated SignedSource<<98f6773b963b06cc63236d9fef66c5e7>>
  */
 
 /**
@@ -107,6 +107,11 @@ class ReactNativeFeatureFlags {
   RN_EXPORT static bool disableViewPreallocationAndroid();
 
   /**
+   * Select UIManager optimizations: 0 = none, 1 = preserve lazy properties, 2 = load view manager constants on demand.
+   */
+  RN_EXPORT static double discordUiManagerOptimization();
+
+  /**
    * When enabled, the accessibilityOrder prop will propagate to native platforms and define the accessibility order.
    */
   RN_EXPORT static bool enableAccessibilityOrder();
@@ -182,6 +187,11 @@ class ReactNativeFeatureFlags {
   RN_EXPORT static bool enableFabricLogs();
 
   /**
+   * This feature flag enables a fix for reparenting fix in differentiator
+   */
+  RN_EXPORT static bool enableFixForParentTagDuringReparenting();
+
+  /**
    * Enables CSS Flexbox §4.5 automatic minimum sizing under strict layout conformance. When enabled, a flex item with an undefined main-axis `min-width`/`min-height` under strict conformance receives a content-derived minimum size (per spec) instead of an undefined (0) minimum. Defaults off so the behaviour can be ramped independently of strict conformance.
    */
   RN_EXPORT static bool enableFlexboxAutoMinSizeInStrictMode();
@@ -195,6 +205,11 @@ class ReactNativeFeatureFlags {
    * Adjusts iOS Text drawing frames for compressed explicit line heights.
    */
   RN_EXPORT static bool enableIOSCompressedTextFrameAdjustment();
+
+  /**
+   * Fixes #56595 by moving the autoFocus from didMoveToWindow to viewDidAppear
+   */
+  RN_EXPORT static bool enableIOSExperimentalAutoFocusImplementation();
 
   /**
    * Applies base offset for each line of text separately on iOS.
@@ -427,6 +442,11 @@ class ReactNativeFeatureFlags {
   RN_EXPORT static bool redBoxV2IOS();
 
   /**
+   * Instead of logging a soft exception crash the app in UiThreadUtils.
+   */
+  RN_EXPORT static bool runtimeCrashUiThreadUtils();
+
+  /**
    * Function used to enable / disable Pressibility from using W3C Pointer Events for its hover callbacks
    */
   RN_EXPORT static bool shouldPressibilityUseW3CPointerEventsForHover();
@@ -487,14 +507,29 @@ class ReactNativeFeatureFlags {
   RN_EXPORT static bool useNestedScrollViewAndroid();
 
   /**
+   * Use a pull model for mounting on Android. This is similar to what we do on iOS where the transaction is pulled on the main thread right before mounting.
+   */
+  RN_EXPORT static bool usePullModelOnAndroid();
+
+  /**
    * Use shared animation backend in C++ Animated
    */
   RN_EXPORT static bool useSharedAnimatedBackend();
 
   /**
+   * Don't hard crash in SurfaceMountingManager when a view is not found. Instead, log a soft error.
+   */
+  RN_EXPORT static bool useSilenceErrorSMMViewNotFound();
+
+  /**
    * Use Trait::hidden on Android
    */
   RN_EXPORT static bool useTraitHiddenOnAndroid();
+
+  /**
+   * iOS only. When true (default), shadow nodes carrying ShadowNodeTraits::Trait::Hidden are filtered out of the mounting slice. When false, those nodes stay in the slice and are hidden via UIView.hidden = YES in updateLayoutMetrics:.
+   */
+  RN_EXPORT static bool useTraitHiddenOnIOS();
 
   /**
    * In Bridgeless mode, should legacy NativeModules use the TurboModule system?
