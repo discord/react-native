@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<b726ac1cb8d053f551d935dcf6990d65>>
+ * @generated SignedSource<<a68cbdf46e922546dc021bfeb0d7ed77>>
  */
 
 /**
@@ -243,6 +243,10 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
 
   bool enableResizeObserverByDefault() override {
     return false;
+  }
+
+  bool enableSchedulerDelegateInvalidation() override {
+    return true;
   }
 
   bool enableSwiftUIBasedFilters() override {

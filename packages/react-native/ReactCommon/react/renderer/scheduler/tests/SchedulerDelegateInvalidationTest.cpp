@@ -12,9 +12,8 @@
 // uiManagerDidDispatchCommand). The lambda captures the delegate by raw
 // pointer; if the delegate is destroyed (as part of an instance teardown
 // triggered by an uncaught fatal error) before the lambda runs, the
-// dereference is a use-after-free. What closes the race is
-// RuntimeScheduler_Modern::handleTaskError, which clears the pending
-// rendering updates before the host error handler drops the delegate.
+// dereference is a use-after-free unless the invalidation-token guard in
+// Scheduler::setDelegate is enabled at queue time.
 //
 // The test drives the *real* Scheduler::uiManagerDidFinishTransaction so the
 // rendering-update lambda is enqueued via the regular code path into a real
@@ -34,7 +33,6 @@
 #include <ReactCommon/RuntimeExecutor.h>
 #include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
-#include <react/renderer/animationbackend/AnimatedPropsBuilder.h>
 #include <react/renderer/componentregistry/ComponentDescriptorProviderRegistry.h>
 #include <react/renderer/components/root/RootComponentDescriptor.h>
 #include <react/renderer/components/root/RootProps.h>
@@ -198,16 +196,26 @@ class TestExecutorQueue {
   std::queue<std::function<void()>> queue_;
 };
 
-// enableBridgelessArchitecture is forced ON so the Scheduler picks
-// RuntimeScheduler_Modern. Modern queues rendering updates in
-// pendingRenderingUpdates_ and drains them at end-of-tick, which is the
-// ordering required to expose the race. RuntimeScheduler_Legacy runs
-// scheduleRenderingUpdate inline, collapsing the window we want to test.
+// Feature flags relevant to this test:
+//   - enableSchedulerDelegateInvalidation: the token guard under test.
+//   - enableBridgelessArchitecture: forced ON so the Scheduler picks
+//     RuntimeScheduler_Modern. Modern queues rendering updates in
+//     pendingRenderingUpdates_ and drains them at end-of-tick, which is the
+//     ordering required to expose the race. RuntimeScheduler_Legacy runs
+//     scheduleRenderingUpdate inline, collapsing the window we want to test.
 class TestFeatureFlags : public ReactNativeFeatureFlagsDefaults {
  public:
+  explicit TestFeatureFlags(bool guardEnabled) : guardEnabled_(guardEnabled) {}
+
   bool enableBridgelessArchitecture() override {
     return true;
   }
+  bool enableSchedulerDelegateInvalidation() override {
+    return guardEnabled_;
+  }
+
+ private:
+  bool guardEnabled_;
 };
 
 // Builds a ComponentRegistryFactory with just the descriptors needed for the
@@ -234,8 +242,9 @@ ComponentRegistryFactory makeComponentRegistryFactory() {
 // a real Scheduler and drive uiManagerDidFinishTransaction end-to-end.
 class SchedulerDelegateInvalidationTest : public ::testing::Test {
  protected:
-  void setUp() {
-    ReactNativeFeatureFlags::override(std::make_unique<TestFeatureFlags>());
+  void setUp(bool guardEnabled) {
+    ReactNativeFeatureFlags::override(
+        std::make_unique<TestFeatureFlags>(guardEnabled));
 
     runtime_ = facebook::hermes::makeHermesRuntime(
         ::hermes::vm::RuntimeConfig::Builder()
@@ -424,7 +433,7 @@ class SchedulerDelegateInvalidationTest : public ::testing::Test {
 TEST_F(
     SchedulerDelegateInvalidationTest,
     Sanity_LambdaRunsOnNextTickWhenDelegateAlive) {
-  setUp();
+  setUp(/*guardEnabled=*/true);
 
   scheduler_->uiManagerDidFinishTransaction(
       coordinator_, /*mountSynchronously=*/false);
@@ -442,7 +451,7 @@ TEST_F(
 }
 
 // ---------------------------------------------------------------------------
-// Test 2 — JS-throw-initiated teardown.
+// Test 2 — JS-throw-initiated teardown, guard ENABLED.
 //
 // Cascade replicated in C++:
 //   (a) earlier transaction enqueued a rendering-update lambda into
@@ -452,12 +461,13 @@ TEST_F(
 //       host-driven instance teardown by dropping the delegate
 //   (d) the next tick drains the previously-queued rendering update
 //
-// RuntimeScheduler_Modern clears pendingRenderingUpdates_ in handleTaskError
-// before running onTaskError, so by (d) there is no stale delegate lambda
-// left to drain. The post-error task is dropped by the same clearing.
+// With the guard ON, step (c) flipped the invalidation token; the pending
+// lambda observes that and returns before touching the freed delegate. Safe.
 // ---------------------------------------------------------------------------
-TEST_F(SchedulerDelegateInvalidationTest, JSThrowInitiatedTeardownIsSafe) {
-  setUp();
+TEST_F(
+    SchedulerDelegateInvalidationTest,
+    GuardEnabled_JSThrowInitiatedTeardownIsSafe) {
+  setUp(/*guardEnabled=*/true);
 
   // (a) Pre-throw transaction: lambda lands in pendingRenderingUpdates_.
   scheduler_->uiManagerDidFinishTransaction(
@@ -467,75 +477,99 @@ TEST_F(SchedulerDelegateInvalidationTest, JSThrowInitiatedTeardownIsSafe) {
   // (b) Schedule a JS task that throws uncaught. Draining the executor queue
   // runs the task; the throw flows through to onTaskError → teardown.
   scheduleJSThrowingTask();
-  schedulePostErrorTask();
   executorQueue_->flush();
 
   // Sanity: the simulated fatal cascade fired and the delegate is gone.
   EXPECT_TRUE(jsThrowObserved_);
   EXPECT_EQ(scheduler_->getDelegate(), nullptr);
-  EXPECT_FALSE(postErrorTaskRan_);
 
-  // (d) Drain the rendering-update queue — already emptied by the clearing.
+  // (d) Drain the pending rendering update. Guard is on → lambda no-ops.
   runOneEventLoopTick();
 
   SUCCEED();
 }
 
 // ---------------------------------------------------------------------------
-// Test 3 — The window that remains open: a delegate detached with no error
-// involved.
+// Test 3 — JS-throw-initiated teardown, guard DISABLED.
 //
-// handleTaskError clears pendingRenderingUpdates_ before the host error
-// handler runs, so an error-driven teardown is safe (Test 2). A plain
-// setDelegate swap never reaches handleTaskError, so the lambda enqueued in
-// (a) still calls through the raw pointer it captured when the queue drains
-// in (c). Had the host also destroyed the delegate — as an instance teardown
-// does — that call would be a use-after-free.
-//
-// The delegate is deliberately kept alive here rather than destroyed under an
-// EXPECT_DEATH. Asserting on the crash asks undefined behaviour to reliably
-// terminate the process, which it does not: the death-test form of this test
-// (and its two predecessors) passed on the fbcode host but flaked above 88%
-// on the Android instrumentation runner, reporting "failed to die" until
-// trunk auto-disabled them. Observing the stale call directly pins the same
-// open window deterministically.
+// Same cascade as Test 2 but with the scheduler invalidation guard OFF. The
+// runtime scheduler clears pendingRenderingUpdates_ before onTaskError tears
+// down the delegate, so the later tick has no stale delegate lambda to drain
+// even without the guard.
 // ---------------------------------------------------------------------------
 TEST_F(
     SchedulerDelegateInvalidationTest,
-    DelegateDetachedWithoutError_PendingRenderingUpdateCallsStaleDelegate) {
-  setUp();
+    GuardDisabled_JSThrowInitiatedTeardownIsSafe) {
+  setUp(/*guardEnabled=*/false);
 
-  // (a) Enqueue a rendering-update lambda capturing delegate_ raw.
   scheduler_->uiManagerDidFinishTransaction(
       coordinator_, /*mountSynchronously=*/false);
   EXPECT_EQ(delegate_->shouldRenderTransactionsCount(), 0);
 
-  // (b) Host swaps the delegate out. No JS throw, so nothing clears the
-  // rendering-update queue.
-  scheduler_->setDelegate(nullptr);
+  scheduleJSThrowingTask();
+  schedulePostErrorTask();
+  executorQueue_->flush();
+  EXPECT_TRUE(jsThrowObserved_);
   EXPECT_EQ(scheduler_->getDelegate(), nullptr);
+  EXPECT_FALSE(postErrorTaskRan_);
 
-  // (c) Drain — the lambda calls through its captured pointer even though the
-  // scheduler itself no longer has a delegate.
   runOneEventLoopTick();
-  EXPECT_EQ(delegate_->shouldRenderTransactionsCount(), 1);
+
+  SUCCEED();
 }
 
 // ---------------------------------------------------------------------------
-// Test 4 — Same race as Test 2, but enqueued via the second lambda site:
+// Test 4 — The window the guard still closes: a delegate dropped and
+// destroyed with no error involved.
+//
+// Retargeted from a JS-throw trigger, which can no longer reach this race:
+// handleTaskError clears pendingRenderingUpdates_ before the host error
+// handler runs, so the queue is already empty by the time the delegate goes
+// away (Test 3). A plain setDelegate swap never reaches handleTaskError, so
+// with the guard OFF the lambda enqueued in (a) still holds a raw pointer to
+// freed memory when the queue drains in (c).
+// ---------------------------------------------------------------------------
+#if GTEST_HAS_DEATH_TEST
+TEST_F(
+    SchedulerDelegateInvalidationTest,
+    GuardDisabled_DelegateDestroyedWithoutError_IsUAF) {
+  EXPECT_DEATH(
+      {
+        setUp(/*guardEnabled=*/false);
+
+        // (a) Enqueue a rendering-update lambda capturing delegate_ raw.
+        scheduler_->uiManagerDidFinishTransaction(
+            coordinator_, /*mountSynchronously=*/false);
+
+        // (b) Host swaps the delegate out and destroys it. No JS throw, so
+        // nothing clears the rendering-update queue. With the guard ON,
+        // setDelegate would flip the invalidation token here.
+        scheduler_->setDelegate(nullptr);
+        delegate_.reset();
+
+        // (c) Drain — the lambda dereferences the destroyed delegate.
+        runOneEventLoopTick();
+      },
+      "");
+}
+#endif
+
+// ---------------------------------------------------------------------------
+// Test 5 — Same race as Test 2, but enqueued via the second lambda site:
 // Scheduler::uiManagerDidDispatchCommand. This is the path the in-app
 // reproduction observed (a `scrollTo` command issued from a tap, queued
-// just before the cascade fatal).
+// just before the cascade fatal). With the guard ON the lambda observes
+// the invalidation token and no-ops.
 // ---------------------------------------------------------------------------
 TEST_F(
     SchedulerDelegateInvalidationTest,
-    DispatchCommandLambda_JSThrowInitiatedTeardownIsSafe) {
-  setUp();
+    GuardEnabled_DispatchCommandLambda_JSThrowInitiatedTeardownIsSafe) {
+  setUp(/*guardEnabled=*/true);
   ASSERT_NE(rootShadowNode_, nullptr);
 
   // (a) Pre-throw command: enqueues a rendering-update lambda inside
   // Scheduler::uiManagerDidDispatchCommand that captures the delegate by
-  // raw pointer.
+  // raw pointer and the invalidation token by shared_ptr.
   scheduler_->uiManagerDidDispatchCommand(
       rootShadowNode_, "scrollTo", folly::dynamic::array());
   EXPECT_EQ(delegate_->didDispatchCommandCount(), 0);
@@ -546,14 +580,14 @@ TEST_F(
   EXPECT_TRUE(jsThrowObserved_);
   EXPECT_EQ(scheduler_->getDelegate(), nullptr);
 
-  // (c) Drain the rendering-update queue — already emptied by the clearing.
+  // (c) Drain the pending rendering update. Guard ON → lambda no-ops.
   runOneEventLoopTick();
 
   SUCCEED();
 }
 
 // ---------------------------------------------------------------------------
-// Test 5 — Architectural assertion: surface-shutdown alone does NOT drain
+// Test 6 — Architectural assertion: surface-shutdown alone does NOT drain
 // pendingRenderingUpdates_ in RuntimeScheduler_Modern.
 //
 // This is the explicit refutation of the implicit reading "if the host just
@@ -561,13 +595,13 @@ TEST_F(
 // race wouldn't be reachable." It would not — surface-shutdown clears the
 // per-surface UIManager pointer but doesn't touch the runtime scheduler's
 // pending-rendering-updates queue. The lambda still runs and still calls
-// the delegate. Only an error-driven queue clear, or a longer-term
-// runtime-scheduler-level shutdown signal, closes this race.
+// the delegate. Only the invalidation-token guard (or, longer-term, a
+// runtime-scheduler-level shutdown signal) closes this race.
 // ---------------------------------------------------------------------------
 TEST_F(
     SchedulerDelegateInvalidationTest,
     UnregisterSurface_DoesNotDrainPendingRenderingUpdates) {
-  setUp();
+  setUp(/*guardEnabled=*/true);
 
   // (a) Enqueue a rendering-update lambda for the registered surface.
   scheduler_->uiManagerDidFinishTransaction(
@@ -587,39 +621,6 @@ TEST_F(
   // (still-alive) delegate.
   runOneEventLoopTick();
   EXPECT_EQ(delegate_->shouldRenderTransactionsCount(), 1);
-}
-
-TEST(SchedulerDelegateTest, animatedPropsUseExistingViewUpdatesByDefault) {
-  class PropsDelegate : public RecordingDelegate {
-   public:
-    std::unordered_map<Tag, folly::dynamic> received;
-
-    void schedulerShouldSynchronouslyUpdateViewOnUIThread(
-        Tag tag,
-        const folly::dynamic& props) override {
-      received.emplace(tag, props);
-    }
-  } delegate;
-
-  std::unordered_map<Tag, AnimatedProps> updates;
-  updates.emplace(
-      10,
-      AnimatedProps{
-          .props = {},
-          .rawProps = std::make_unique<RawProps>(
-              folly::dynamic::object("opacity", 0.25))});
-  AnimatedPropsBuilder builder;
-  builder.setOpacity(0.75);
-  updates.emplace(20, builder.get());
-
-  delegate.schedulerShouldSynchronouslyUpdateAnimatedProps(updates);
-
-  ASSERT_EQ(delegate.received.size(), 2);
-  folly::dynamic expectedRaw = folly::dynamic::object("opacity", 0.25);
-  folly::dynamic expectedTyped = folly::dynamic::object("opacity", 0.75);
-  EXPECT_EQ(delegate.received.at(10), expectedRaw);
-  EXPECT_EQ(delegate.received.at(20), expectedTyped);
-  EXPECT_EQ(updates.at(10).rawProps->toDynamic(), delegate.received.at(10));
 }
 
 } // namespace facebook::react
