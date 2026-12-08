@@ -26,4 +26,15 @@ public open class ReactNativeNewArchitectureFeatureFlagsDefaults() :
   override fun useNativeViewConfigsInBridgelessMode(): Boolean = true
 
   override fun useTurboModuleInterop(): Boolean = true
+
+  /**
+   * Discord: Reanimated's layout-animation proxy reads `enableMountingCoordinatorPullModelAndroid`
+   * to learn whether every mount transaction is pulled on the UI thread. Derive it from the fork's
+   * `usePullModelOnAndroid`, which the app sets per mountingModeExperiment arm, so RN and Reanimated
+   * agree in every arm. When both are on, the fork's pull path still takes precedence in
+   * `FabricUIManagerBinding::schedulerShouldRenderTransactions`; the upstream flag then only enables
+   * the pull-model preallocation cleanup in `FabricMountingManager` (#58890). An app override of
+   * this method wins over the derivation.
+   */
+  override fun enableMountingCoordinatorPullModelAndroid(): Boolean = usePullModelOnAndroid()
 }
