@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<c6ab2cc401a64f70c99e8fe55d55fc06>>
+ * @generated SignedSource<<a75ee4cdd86c4a692f57253df7a49dfb>>
  */
 
 /**
@@ -37,6 +37,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var disableSubviewClippingAndroidCache: Boolean? = null
   private var disableTextLayoutManagerCacheAndroidCache: Boolean? = null
   private var disableViewPreallocationAndroidCache: Boolean? = null
+  private var discordUiManagerOptimizationCache: Double? = null
   private var enableAccessibilityOrderCache: Boolean? = null
   private var enableAccumulatedUpdatesInRawPropsAndroidCache: Boolean? = null
   private var enableAndroidAutoOffscreenCompositingForElevationCache: Boolean? = null
@@ -52,9 +53,11 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var enableFabricCommitBranchingCache: Boolean? = null
   private var enableFabricCommitBranchingMergeOnMainThreadCache: Boolean? = null
   private var enableFabricLogsCache: Boolean? = null
+  private var enableFixForParentTagDuringReparentingCache: Boolean? = null
   private var enableFlexboxAutoMinSizeInStrictModeCache: Boolean? = null
   private var enableFollowUpMountItemDispatchAndroidCache: Boolean? = null
   private var enableIOSCompressedTextFrameAdjustmentCache: Boolean? = null
+  private var enableIOSExperimentalAutoFocusImplementationCache: Boolean? = null
   private var enableIOSTextBaselineOffsetPerLineCache: Boolean? = null
   private var enableIOSViewClipToPaddingBoxCache: Boolean? = null
   private var enableImagePrefetchingAndroidCache: Boolean? = null
@@ -102,6 +105,7 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var preventShadowTreeCommitExhaustionCache: Boolean? = null
   private var redBoxV2AndroidCache: Boolean? = null
   private var redBoxV2IOSCache: Boolean? = null
+  private var runtimeCrashUiThreadUtilsCache: Boolean? = null
   private var shouldPressibilityUseW3CPointerEventsForHoverCache: Boolean? = null
   private var shouldTriggerResponderTransferOnScrollAndroidCache: Boolean? = null
   private var skipActivityIdentityAssertionOnHostPauseCache: Boolean? = null
@@ -114,8 +118,11 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
   private var useFabricInteropCache: Boolean? = null
   private var useNativeViewConfigsInBridgelessModeCache: Boolean? = null
   private var useNestedScrollViewAndroidCache: Boolean? = null
+  private var usePullModelOnAndroidCache: Boolean? = null
   private var useSharedAnimatedBackendCache: Boolean? = null
+  private var useSilenceErrorSMMViewNotFoundCache: Boolean? = null
   private var useTraitHiddenOnAndroidCache: Boolean? = null
+  private var useTraitHiddenOnIOSCache: Boolean? = null
   private var useTurboModuleInteropCache: Boolean? = null
   private var useWindowDensityForDisplayMetricsAndroidCache: Boolean? = null
   private var viewCullingOutsetRatioCache: Double? = null
@@ -249,6 +256,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.disableViewPreallocationAndroid()
       accessedFeatureFlags.add("disableViewPreallocationAndroid")
       disableViewPreallocationAndroidCache = cached
+    }
+    return cached
+  }
+
+  override fun discordUiManagerOptimization(): Double {
+    var cached = discordUiManagerOptimizationCache
+    if (cached == null) {
+      cached = currentProvider.discordUiManagerOptimization()
+      accessedFeatureFlags.add("discordUiManagerOptimization")
+      discordUiManagerOptimizationCache = cached
     }
     return cached
   }
@@ -403,6 +420,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
     return cached
   }
 
+  override fun enableFixForParentTagDuringReparenting(): Boolean {
+    var cached = enableFixForParentTagDuringReparentingCache
+    if (cached == null) {
+      cached = currentProvider.enableFixForParentTagDuringReparenting()
+      accessedFeatureFlags.add("enableFixForParentTagDuringReparenting")
+      enableFixForParentTagDuringReparentingCache = cached
+    }
+    return cached
+  }
+
   override fun enableFlexboxAutoMinSizeInStrictMode(): Boolean {
     var cached = enableFlexboxAutoMinSizeInStrictModeCache
     if (cached == null) {
@@ -429,6 +456,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
       cached = currentProvider.enableIOSCompressedTextFrameAdjustment()
       accessedFeatureFlags.add("enableIOSCompressedTextFrameAdjustment")
       enableIOSCompressedTextFrameAdjustmentCache = cached
+    }
+    return cached
+  }
+
+  override fun enableIOSExperimentalAutoFocusImplementation(): Boolean {
+    var cached = enableIOSExperimentalAutoFocusImplementationCache
+    if (cached == null) {
+      cached = currentProvider.enableIOSExperimentalAutoFocusImplementation()
+      accessedFeatureFlags.add("enableIOSExperimentalAutoFocusImplementation")
+      enableIOSExperimentalAutoFocusImplementationCache = cached
     }
     return cached
   }
@@ -903,6 +940,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
     return cached
   }
 
+  override fun runtimeCrashUiThreadUtils(): Boolean {
+    var cached = runtimeCrashUiThreadUtilsCache
+    if (cached == null) {
+      cached = currentProvider.runtimeCrashUiThreadUtils()
+      accessedFeatureFlags.add("runtimeCrashUiThreadUtils")
+      runtimeCrashUiThreadUtilsCache = cached
+    }
+    return cached
+  }
+
   override fun shouldPressibilityUseW3CPointerEventsForHover(): Boolean {
     var cached = shouldPressibilityUseW3CPointerEventsForHoverCache
     if (cached == null) {
@@ -1023,6 +1070,16 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
     return cached
   }
 
+  override fun usePullModelOnAndroid(): Boolean {
+    var cached = usePullModelOnAndroidCache
+    if (cached == null) {
+      cached = currentProvider.usePullModelOnAndroid()
+      accessedFeatureFlags.add("usePullModelOnAndroid")
+      usePullModelOnAndroidCache = cached
+    }
+    return cached
+  }
+
   override fun useSharedAnimatedBackend(): Boolean {
     var cached = useSharedAnimatedBackendCache
     if (cached == null) {
@@ -1033,12 +1090,32 @@ internal class ReactNativeFeatureFlagsLocalAccessor : ReactNativeFeatureFlagsAcc
     return cached
   }
 
+  override fun useSilenceErrorSMMViewNotFound(): Boolean {
+    var cached = useSilenceErrorSMMViewNotFoundCache
+    if (cached == null) {
+      cached = currentProvider.useSilenceErrorSMMViewNotFound()
+      accessedFeatureFlags.add("useSilenceErrorSMMViewNotFound")
+      useSilenceErrorSMMViewNotFoundCache = cached
+    }
+    return cached
+  }
+
   override fun useTraitHiddenOnAndroid(): Boolean {
     var cached = useTraitHiddenOnAndroidCache
     if (cached == null) {
       cached = currentProvider.useTraitHiddenOnAndroid()
       accessedFeatureFlags.add("useTraitHiddenOnAndroid")
       useTraitHiddenOnAndroidCache = cached
+    }
+    return cached
+  }
+
+  override fun useTraitHiddenOnIOS(): Boolean {
+    var cached = useTraitHiddenOnIOSCache
+    if (cached == null) {
+      cached = currentProvider.useTraitHiddenOnIOS()
+      accessedFeatureFlags.add("useTraitHiddenOnIOS")
+      useTraitHiddenOnIOSCache = cached
     }
     return cached
   }

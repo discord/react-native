@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<f5866b86877d6fc262ca7a1e47b8be93>>
+ * @generated SignedSource<<00ed7f7ea9515110e69654bdf4698763>>
  */
 
 /**
@@ -49,6 +49,8 @@ public interface ReactNativeFeatureFlagsProvider {
 
   @DoNotStrip public fun disableViewPreallocationAndroid(): Boolean
 
+  @DoNotStrip public fun discordUiManagerOptimization(): Double
+
   @DoNotStrip public fun enableAccessibilityOrder(): Boolean
 
   @DoNotStrip public fun enableAccumulatedUpdatesInRawPropsAndroid(): Boolean
@@ -79,11 +81,15 @@ public interface ReactNativeFeatureFlagsProvider {
 
   @DoNotStrip public fun enableFabricLogs(): Boolean
 
+  @DoNotStrip public fun enableFixForParentTagDuringReparenting(): Boolean
+
   @DoNotStrip public fun enableFlexboxAutoMinSizeInStrictMode(): Boolean
 
   @DoNotStrip public fun enableFollowUpMountItemDispatchAndroid(): Boolean
 
   @DoNotStrip public fun enableIOSCompressedTextFrameAdjustment(): Boolean
+
+  @DoNotStrip public fun enableIOSExperimentalAutoFocusImplementation(): Boolean
 
   @DoNotStrip public fun enableIOSTextBaselineOffsetPerLine(): Boolean
 
@@ -179,6 +185,8 @@ public interface ReactNativeFeatureFlagsProvider {
 
   @DoNotStrip public fun redBoxV2IOS(): Boolean
 
+  @DoNotStrip public fun runtimeCrashUiThreadUtils(): Boolean
+
   @DoNotStrip public fun shouldPressibilityUseW3CPointerEventsForHover(): Boolean
 
   @DoNotStrip public fun shouldTriggerResponderTransferOnScrollAndroid(): Boolean
@@ -203,9 +211,15 @@ public interface ReactNativeFeatureFlagsProvider {
 
   @DoNotStrip public fun useNestedScrollViewAndroid(): Boolean
 
+  @DoNotStrip public fun usePullModelOnAndroid(): Boolean
+
   @DoNotStrip public fun useSharedAnimatedBackend(): Boolean
 
+  @DoNotStrip public fun useSilenceErrorSMMViewNotFound(): Boolean
+
   @DoNotStrip public fun useTraitHiddenOnAndroid(): Boolean
+
+  @DoNotStrip public fun useTraitHiddenOnIOS(): Boolean
 
   @DoNotStrip public fun useTurboModuleInterop(): Boolean
 
