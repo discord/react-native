@@ -15,7 +15,11 @@ import type {
   AccessibilityProps,
   Role,
 } from '../Components/View/ViewAccessibility';
-import type {ColorValue, TextStyleProp} from '../StyleSheet/StyleSheet';
+import type {
+  ColorValue,
+  NativeColorValue,
+  TextStyleProp,
+} from '../StyleSheet/StyleSheet';
 import type {
   GestureResponderEvent,
   LayoutChangeEvent,
@@ -250,6 +254,41 @@ type TextBaseProps = Readonly<{
   style?: ?TextStyleProp,
 
   testID?: ?string,
+
+  // Discord: text gradient and stroke. The native side reads these props as they are, without
+  // processColor, so gradientColors takes processed (int) colors.
+
+  /**
+   * Fills the text with a linear gradient of these int-based color values.
+   */
+  gradientColors?: ?ReadonlyArray<number | NativeColorValue>,
+
+  /**
+   * Gradient angle in degrees. Default is 0 (horizontal).
+   */
+  gradientAngle?: ?number,
+
+  /**
+   * Length of the gradient along its axis, in pixels. Default is 100.
+   */
+  gradientLength?: ?number,
+
+  /**
+   * Gradient tiling mode. "mirror" (default) tiles the gradient back and forth.
+   * "clamp" renders the gradient once from the start to the end of the text.
+   * When using "clamp", set gradientLength to match the extent of the text along the gradient axis.
+   */
+  gradientMode?: ?('mirror' | 'clamp'),
+
+  /**
+   * Width of the text stroke (outline). Creates an outer stroke effect.
+   */
+  textStrokeWidth?: ?number,
+
+  /**
+   * Color of the text stroke (outline).
+   */
+  textStrokeColor?: ?ColorValue,
 }>;
 
 /**

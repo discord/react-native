@@ -4,14 +4,14 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<1efcb354c13bea6149a86b893fe6e93d>>
+ * @generated SignedSource<<56b09a2031de6a4bcf399ce62a480fef>>
  *
  * This file was translated from Flow by scripts/js-api/build-types/index.js.
  * Original file: packages/react-native/Libraries/Text/TextProps.js
  */
 
 import type { AccessibilityActionEvent, AccessibilityProps, Role } from "../Components/View/ViewAccessibility";
-import type { ColorValue, TextStyleProp } from "../StyleSheet/StyleSheet";
+import type { ColorValue, NativeColorValue, TextStyleProp } from "../StyleSheet/StyleSheet";
 import type { GestureResponderEvent, LayoutChangeEvent, PointerEvent, TextLayoutEvent } from "../Types/CoreEventTypes";
 import * as React from "react";
 export type PressRetentionOffset = Readonly<{
@@ -192,5 +192,31 @@ type TextBaseProps = Readonly<{
   selectable?: boolean | undefined;
   style?: TextStyleProp | undefined;
   testID?: string | undefined;
+  /**
+   * Fills the text with a linear gradient of these int-based color values.
+   */
+  gradientColors?: ReadonlyArray<number | NativeColorValue> | undefined;
+  /**
+   * Gradient angle in degrees. Default is 0 (horizontal).
+   */
+  gradientAngle?: number | undefined;
+  /**
+   * Length of the gradient along its axis, in pixels. Default is 100.
+   */
+  gradientLength?: number | undefined;
+  /**
+   * Gradient tiling mode. "mirror" (default) tiles the gradient back and forth.
+   * "clamp" renders the gradient once from the start to the end of the text.
+   * When using "clamp", set gradientLength to match the extent of the text along the gradient axis.
+   */
+  gradientMode?: ("mirror" | "clamp") | undefined;
+  /**
+   * Width of the text stroke (outline). Creates an outer stroke effect.
+   */
+  textStrokeWidth?: number | undefined;
+  /**
+   * Color of the text stroke (outline).
+   */
+  textStrokeColor?: ColorValue | undefined;
 }>;
 export interface TextProps extends Readonly<Omit<TextPointerEventProps, keyof TextPropsIOS | keyof TextPropsAndroid | keyof TextBaseProps | keyof AccessibilityProps | keyof {}> & Omit<TextPropsIOS, keyof TextPropsAndroid | keyof TextBaseProps | keyof AccessibilityProps | keyof {}> & Omit<TextPropsAndroid, keyof TextBaseProps | keyof AccessibilityProps | keyof {}> & Omit<TextBaseProps, keyof AccessibilityProps | keyof {}> & Omit<AccessibilityProps, keyof {}>> {}
