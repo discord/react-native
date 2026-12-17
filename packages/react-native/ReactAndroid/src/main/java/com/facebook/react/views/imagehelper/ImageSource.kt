@@ -50,10 +50,12 @@ constructor(
         isResource == that.isResource &&
         uri == that.uri &&
         source == that.source &&
-        cacheControl == that.cacheControl
+        cacheControl == that.cacheControl &&
+        isForceCached == that.isForceCached
   }
 
-  override fun hashCode(): Int = Objects.hash(uri, source, size, isResource, cacheControl)
+  override fun hashCode(): Int =
+      Objects.hash(uri, source, size, isResource, cacheControl, isForceCached)
 
   private fun computeUri(context: Context): Uri =
       try {
