@@ -352,15 +352,17 @@ internal constructor(
     val viewParent = view.parent
     val shouldEnqueueOperation = viewTransitionCoordinator.shouldEnqueueOperation(tag, parentTag)
 
-    // Fast path: nothing queued and no existing parent — add immediately.
-    if (!shouldEnqueueOperation && viewParent == null) {
+    // Fast path: nothing queued and no transition to wait for — add immediately. If the view still
+    // has a parent, addViewAtInternal releases the parent's hold on it or, if the parent still
+    // lists it, removes it from that parent.
+    if (!shouldEnqueueOperation && !isHeldByAttachedTransition(view, viewParent)) {
       addViewAtInternal(parentView, view, index)
       return
     }
 
     if (!shouldEnqueueOperation) {
-      // Not explicitly queued, but the view already has a parent, which we treat as a signal that
-      // it is mid-transition: mark it and enqueue so the add runs once the transition completes.
+      // Not explicitly queued, but the old parent still holds the view in a transition: mark it
+      // and enqueue so the add runs once the transition completes and the view detaches.
       viewTransitionCoordinator.markViewInTransition(tag, true, view) {
         viewTransitionCoordinator.drainOperationsForChild(tag, this@SurfaceMountingManager)
       }
@@ -374,6 +376,16 @@ internal constructor(
         AddViewOperation(tag, parentTag, index, parentView, view)
     )
   }
+
+  /**
+   * Whether [viewParent] removed [view] but still holds it for a transition
+   * ([ViewGroup.startViewTransition] or a LayoutTransition), and [view] is attached to a window.
+   * Only then can its add wait in the [ViewTransitionCoordinator], which runs it when the end of
+   * the transition detaches the view. A view that isn't attached to a window never detaches, so a
+   * queued add would never run.
+   */
+  private fun isHeldByAttachedTransition(view: View, viewParent: ViewParent?): Boolean =
+      viewParent is ViewGroup && viewParent.indexOfChild(view) == -1 && view.isAttachedToWindow
 
   /**
    * Adds a view to its parent. Called directly from [addViewAt] for immediate execution, or from
@@ -402,6 +414,8 @@ internal constructor(
     var childParent = child.parent
     // Upstream f1cf8a1ddb (#59776): a parent that still holds the child with startViewTransition no
     // longer lists it; release the hold so the child can be inserted, then re-read its parent.
+    // addViewAt only sends a held child here when it isn't attached to a window; an attached one
+    // waits in the ViewTransitionCoordinator for the transition to end.
     if (childParent is ViewGroup && childParent.indexOfChild(child) == -1) {
       childParent.endViewTransition(child)
       childParent = child.parent
