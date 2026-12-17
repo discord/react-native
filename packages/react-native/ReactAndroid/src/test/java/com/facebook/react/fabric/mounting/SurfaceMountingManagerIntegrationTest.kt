@@ -371,6 +371,30 @@ class SurfaceMountingManagerIntegrationTest {
   }
 
   @Test
+  fun viewWhoseParentStillListsIt_isMovedWithoutQueueing() {
+    val rootTag = 10
+    val parent1Tag = 100
+    val parent2Tag = 200
+    val childTag = 300
+    val rootView = createView(rootTag)
+    val parent1View = createView(parent1Tag)
+    val parent2View = createView(parent2Tag)
+    val childView = createView(childTag)
+    activity.setContentView(rootView)
+    surfaceMountingManager.addViewAt(rootTag, parent1Tag, 0)
+    surfaceMountingManager.addViewAt(rootTag, parent2Tag, 1)
+    surfaceMountingManager.addViewAt(parent1Tag, childTag, 0)
+
+    // Parent 1 still lists the child, so no transition will detach it: a queued add would never
+    // run. The add removes it from parent 1 instead.
+    surfaceMountingManager.addViewAt(parent2Tag, childTag, 0)
+
+    assertThat(parent1View.childCount).isEqualTo(0)
+    assertThat(childView.parent).isEqualTo(parent2View)
+    assertThat(getCoordinator().isEmpty()).isTrue()
+  }
+
+  @Test
   fun queuedDeleteForUnrelatedView_doesNotAffectRecreatedTag() {
     val windowTag = 10
     val parentTag = 20
