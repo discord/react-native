@@ -18,6 +18,7 @@
 #endif // RCT_REMOVE_LEGACY_COMPONENT_INTEROP
 #include <react/renderer/core/PropsParserContext.h>
 #include <react/renderer/core/ShadowNodeFragment.h>
+#include <future>
 #include <utility>
 #include <thread>
 
@@ -45,7 +46,19 @@ void ComponentDescriptorRegistry::addMultipleAsync(
   // Keep the registry alive until the detached registration thread finishes.
   auto self = shared_from_this();
 
-  std::thread([self, providers = std::move(providers), parametersCopy, contextContainerCopy]() {
+  // A lookup that misses waits for this registration before it falls back
+  // (see `at`).
+  auto registration = std::make_shared<std::promise<void>>();
+  {
+    std::unique_lock lock(mutex_);
+    pendingAsyncRegistration_ = registration->get_future().share();
+  }
+
+  std::thread([self,
+               registration,
+               providers = std::move(providers),
+               parametersCopy,
+               contextContainerCopy]() {
     // Ensure this C++ thread is attached to the JVM before touching JNI
     #ifdef __ANDROID__
       facebook::jni::Environment::ensureCurrentThreadIsAttached();
@@ -68,6 +81,9 @@ void ComponentDescriptorRegistry::addMultipleAsync(
       self->_registryByHandle[provider.handle] = sharedComponentDescriptor;
       self->_registryByName[provider.name] = sharedComponentDescriptor;
     }
+
+    self->pendingAsyncRegistration_ = {};
+    registration->set_value();
   }).detach();
 }
 
@@ -109,6 +125,18 @@ const ComponentDescriptor& ComponentDescriptorRegistry::at(
   auto unifiedComponentName = componentNameByReactViewName(componentName);
 
   auto it = _registryByName.find(unifiedComponentName);
+  if (it == _registryByName.end() && pendingAsyncRegistration_.valid()) {
+    // `addMultipleAsync` may not have registered this component yet. Wait for
+    // it rather than fall back to an interop or fallback descriptor, which the
+    // nodes created with it would keep, and which could also replace the real
+    // descriptor that the registration adds meanwhile.
+    auto pendingAsyncRegistration = pendingAsyncRegistration_;
+    lock.unlock();
+    pendingAsyncRegistration.wait();
+    lock.lock();
+    it = _registryByName.find(unifiedComponentName);
+  }
+
   if (it == _registryByName.end()) {
     lock.unlock();
     providerRegistry_.request(unifiedComponentName.c_str());

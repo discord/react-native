@@ -9,6 +9,7 @@
 
 #include <react/cxxstableapi/UmbrellaGuard.h>
 
+#include <future>
 #include <memory>
 #include <shared_mutex>
 #include <unordered_map>
@@ -74,6 +75,11 @@ class ComponentDescriptorRegistry : public std::enable_shared_from_this<Componen
   void add(const ComponentDescriptorProvider &componentDescriptorProvider) const;
 
   mutable std::shared_mutex mutex_;
+  /*
+   * Valid while the thread started by `addMultipleAsync` has yet to register
+   * its descriptors. Guarded by `mutex_`.
+   */
+  mutable std::shared_future<void> pendingAsyncRegistration_;
   mutable std::unordered_map<ComponentHandle, SharedComponentDescriptor> _registryByHandle;
   mutable std::unordered_map<std::string, SharedComponentDescriptor> _registryByName;
   ComponentDescriptor::Shared _fallbackComponentDescriptor;
