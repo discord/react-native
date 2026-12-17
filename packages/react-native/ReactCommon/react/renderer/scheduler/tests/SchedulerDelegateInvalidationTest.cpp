@@ -33,6 +33,7 @@
 #include <ReactCommon/RuntimeExecutor.h>
 #include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
+#include <react/renderer/animationbackend/AnimatedPropsBuilder.h>
 #include <react/renderer/componentregistry/ComponentDescriptorProviderRegistry.h>
 #include <react/renderer/components/root/RootComponentDescriptor.h>
 #include <react/renderer/components/root/RootProps.h>
@@ -578,40 +579,64 @@ TEST_F(
 }
 
 // ---------------------------------------------------------------------------
-// Test 4 — The window the guard still closes: a delegate dropped and
-// destroyed with no error involved.
+// Test 4 — The window the guard still closes: a delegate detached with no
+// error involved.
 //
 // Retargeted from a JS-throw trigger, which can no longer reach this race:
 // handleTaskError clears pendingRenderingUpdates_ before the host error
 // handler runs, so the queue is already empty by the time the delegate goes
 // away (Test 3). A plain setDelegate swap never reaches handleTaskError, so
-// with the guard OFF the lambda enqueued in (a) still holds a raw pointer to
-// freed memory when the queue drains in (c).
+// the lambda enqueued in (a) is still queued when the queue drains in (c).
+// With the guard OFF it calls through the raw pointer it captured; had the
+// host also destroyed the delegate, as an instance teardown does, that call
+// would be a use-after-free. With the guard ON it no-ops.
+//
+// The delegate is kept alive rather than destroyed under an EXPECT_DEATH.
+// Asserting on the crash asks undefined behaviour to reliably terminate the
+// process, which it does not: without a sanitizer the freed read can
+// succeed and gtest reports "failed to die". Observing the stale call
+// directly pins the same window deterministically.
 // ---------------------------------------------------------------------------
-#if GTEST_HAS_DEATH_TEST
 TEST_F(
     SchedulerDelegateInvalidationTest,
-    GuardDisabled_DelegateDestroyedWithoutError_IsUAF) {
-  EXPECT_DEATH(
-      {
-        setUp(/*guardEnabled=*/false);
+    GuardDisabled_DelegateDetachedWithoutError_CallsStaleDelegate) {
+  setUp(/*guardEnabled=*/false);
 
-        // (a) Enqueue a rendering-update lambda capturing delegate_ raw.
-        scheduler_->uiManagerDidFinishTransaction(
-            coordinator_, /*mountSynchronously=*/false);
+  // (a) Enqueue a rendering-update lambda capturing delegate_ raw.
+  scheduler_->uiManagerDidFinishTransaction(
+      coordinator_, /*mountSynchronously=*/false);
+  EXPECT_EQ(delegate_->shouldRenderTransactionsCount(), 0);
 
-        // (b) Host swaps the delegate out and destroys it. No JS throw, so
-        // nothing clears the rendering-update queue. With the guard ON,
-        // setDelegate would flip the invalidation token here.
-        scheduler_->setDelegate(nullptr);
-        delegate_.reset();
+  // (b) Host swaps the delegate out. No JS throw, so nothing clears the
+  // rendering-update queue.
+  scheduler_->setDelegate(nullptr);
+  EXPECT_EQ(scheduler_->getDelegate(), nullptr);
 
-        // (c) Drain — the lambda dereferences the destroyed delegate.
-        runOneEventLoopTick();
-      },
-      "");
+  // (c) Drain — the lambda calls through its captured pointer even though the
+  // scheduler itself no longer has a delegate.
+  runOneEventLoopTick();
+  EXPECT_EQ(delegate_->shouldRenderTransactionsCount(), 1);
 }
-#endif
+
+TEST_F(
+    SchedulerDelegateInvalidationTest,
+    GuardEnabled_DelegateDetachedWithoutError_PendingUpdateIsDropped) {
+  setUp(/*guardEnabled=*/true);
+
+  // (a) Enqueue a rendering-update lambda capturing delegate_ raw and the
+  // invalidation token by shared_ptr.
+  scheduler_->uiManagerDidFinishTransaction(
+      coordinator_, /*mountSynchronously=*/false);
+  EXPECT_EQ(delegate_->shouldRenderTransactionsCount(), 0);
+
+  // (b) Host swaps the delegate out, which flips the token.
+  scheduler_->setDelegate(nullptr);
+  EXPECT_EQ(scheduler_->getDelegate(), nullptr);
+
+  // (c) Drain — the lambda observes the token and no-ops.
+  runOneEventLoopTick();
+  EXPECT_EQ(delegate_->shouldRenderTransactionsCount(), 0);
+}
 
 // ---------------------------------------------------------------------------
 // Test 5 — Same race as Test 2, but enqueued via the second lambda site:
@@ -733,6 +758,39 @@ TEST_F(
   scheduler_->setDelegate(nullptr);
   runOneEventLoopTick();
   EXPECT_EQ(delegate_->shouldMergeReactRevisionCount(), 1);
+}
+
+TEST(SchedulerDelegateTest, animatedPropsUseExistingViewUpdatesByDefault) {
+  class PropsDelegate : public RecordingDelegate {
+   public:
+    std::unordered_map<Tag, folly::dynamic> received;
+
+    void schedulerShouldSynchronouslyUpdateViewOnUIThread(
+        Tag tag,
+        const folly::dynamic& props) override {
+      received.emplace(tag, props);
+    }
+  } delegate;
+
+  std::unordered_map<Tag, AnimatedProps> updates;
+  updates.emplace(
+      10,
+      AnimatedProps{
+          .props = {},
+          .rawProps = std::make_unique<RawProps>(
+              folly::dynamic::object("opacity", 0.25))});
+  AnimatedPropsBuilder builder;
+  builder.setOpacity(0.75);
+  updates.emplace(20, builder.get());
+
+  delegate.schedulerShouldSynchronouslyUpdateAnimatedProps(updates);
+
+  ASSERT_EQ(delegate.received.size(), 2);
+  folly::dynamic expectedRaw = folly::dynamic::object("opacity", 0.25);
+  folly::dynamic expectedTyped = folly::dynamic::object("opacity", 0.75);
+  EXPECT_EQ(delegate.received.at(10), expectedRaw);
+  EXPECT_EQ(delegate.received.at(20), expectedTyped);
+  EXPECT_EQ(updates.at(10).rawProps->toDynamic(), delegate.received.at(10));
 }
 
 } // namespace facebook::react
