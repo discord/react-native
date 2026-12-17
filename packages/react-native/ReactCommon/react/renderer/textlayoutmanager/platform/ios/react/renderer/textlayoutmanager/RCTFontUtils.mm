@@ -421,7 +421,9 @@ UIFont *RCTFontWithFontProperties(RCTFontProperties fontProperties)
         // Check if font string is a list of fonts comma separated
         NSArray *rawFontFamilies = [fontProperties.family componentsSeparatedByString:@","];
         if (rawFontFamilies.count >= 1) {
-          NSArray *updatedFontNames = fontNames;
+          // `fontNamesForFamilyName:` can return nil for an unknown family, and appending to nil
+          // gives nil, which would drop every name found below.
+          NSArray *updatedFontNames = fontNames ?: @[];
 
           for (NSString *rawName in rawFontFamilies) {
             // Trim surrounding whitespace so tokens like " CustomFont-Bold"
