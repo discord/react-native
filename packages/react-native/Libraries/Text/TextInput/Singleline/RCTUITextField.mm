@@ -266,6 +266,12 @@
   [super paste:sender];
 }
 
+// Skips UIKit's blocking image-paste check on focus; see RCTUITextView.
+- (BOOL)supportsImagePaste
+{
+  return NO;
+}
+
 #pragma mark - Layout
 
 - (CGSize)contentSize

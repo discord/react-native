@@ -220,6 +220,13 @@ static UIColor *defaultPlaceholderColor(void)
   [super paste:sender];
 }
 
+// UIKit asks this on every focus to decide whether the keyboard offers stickers. Without it, UIKit
+// finds out with a blocking pasteboard call on the main thread. NO keeps stickers hidden, as before.
+- (BOOL)supportsImagePaste
+{
+  return NO;
+}
+
 // Turn off scroll animation to fix flaky scrolling.
 // This is only necessary for iOS < 14.
 #if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED < 140000
