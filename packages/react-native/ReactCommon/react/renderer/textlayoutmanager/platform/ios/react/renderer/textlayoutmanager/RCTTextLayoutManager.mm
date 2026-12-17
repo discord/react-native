@@ -280,8 +280,12 @@ static NSAttributedString *getTruncatedAttributedStringForStroke(
     // center whatever slack is left. `_measureTextStorage:` grew the returned size by
     // strokeWidth, so `frame.size` is already inflated - `frame.size - strokeWidth` recovers
     // the natural text size and `viewBounds - frame + strokeWidth` is the slack around it.
-    CGFloat slackX = viewBounds.size.width - frame.size.width + strokeWidth;
-    CGFloat slackY = viewBounds.size.height - frame.size.height + strokeWidth;
+    // `frame` has the size the text was laid out in. While a LayoutAnimation grows the view,
+    // `viewBounds` is interpolated and smaller than that, so don't count the missing part:
+    // the text keeps the position it has at the end of the animation, and the bounds clip it
+    // like they clip the non-stroke text.
+    CGFloat slackX = MAX(viewBounds.size.width - frame.size.width, 0) + strokeWidth;
+    CGFloat slackY = MAX(viewBounds.size.height - frame.size.height, 0) + strokeWidth;
     CGFloat strokeShiftX =
         (slackX <= 0) ? 0 : (slackX >= strokeWidth ? strokeWidth / 2.0 : slackX / 2.0);
     CGFloat strokeShiftY =
@@ -301,8 +305,11 @@ static NSAttributedString *getTruncatedAttributedStringForStroke(
     [strokeText addAttribute:NSForegroundColorAttributeName value:strokeColor range:visibleRange];
 
     CGContextSetTextMatrix(context, CGAffineTransformIdentity);
+    // Core Text draws y-up and lays lines out from the top of the path rect. Moving the origin to
+    // the bottom edge of `frame` and flipping puts the first line at `frame.origin.y`, where the
+    // non-stroke path draws it, whatever the size of `viewBounds`.
     CGContextTranslateCTM(
-        context, frame.origin.x + strokeShiftX, viewBounds.size.height - frame.origin.y + strokeShiftY);
+        context, frame.origin.x + strokeShiftX, frame.origin.y + frame.size.height + strokeShiftY);
     CGContextScaleCTM(context, 1.0, -1.0);
 
     CTFramesetterRef framesetter = CTFramesetterCreateWithAttributedString((CFAttributedStringRef)strokeText);
@@ -321,7 +328,7 @@ static NSAttributedString *getTruncatedAttributedStringForStroke(
 
     CGContextSetTextMatrix(context, CGAffineTransformIdentity);
     CGContextTranslateCTM(
-        context, frame.origin.x + strokeShiftX, viewBounds.size.height - frame.origin.y + strokeShiftY);
+        context, frame.origin.x + strokeShiftX, frame.origin.y + frame.size.height + strokeShiftY);
     CGContextScaleCTM(context, 1.0, -1.0);
 
     framesetter = CTFramesetterCreateWithAttributedString((CFAttributedStringRef)visibleText);
