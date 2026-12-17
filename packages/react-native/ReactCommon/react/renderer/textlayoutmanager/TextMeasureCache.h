@@ -142,7 +142,9 @@ inline bool areTextAttributesEquivalentLayoutWise(const TextAttributes &lhs, con
              rhs.alignment) &&
       floatEquality(lhs.fontSize, rhs.fontSize) && floatEquality(lhs.fontSizeMultiplier, rhs.fontSizeMultiplier) &&
       floatEquality(lhs.letterSpacing, rhs.letterSpacing) && floatEquality(lhs.lineHeight, rhs.lineHeight) &&
-      floatEquality(lhs.maxFontSizeMultiplier, rhs.maxFontSizeMultiplier);
+      floatEquality(lhs.maxFontSizeMultiplier, rhs.maxFontSizeMultiplier) &&
+      // The text stroke widens the measured size by its width.
+      floatEquality(lhs.textStrokeWidth, rhs.textStrokeWidth);
 }
 
 inline size_t textAttributesHashLayoutWise(const TextAttributes &textAttributes)
@@ -160,7 +162,8 @@ inline size_t textAttributesHashLayoutWise(const TextAttributes &textAttributes)
       textAttributes.fontSizeMultiplier,
       textAttributes.maxFontSizeMultiplier,
       textAttributes.letterSpacing,
-      textAttributes.lineHeight);
+      textAttributes.lineHeight,
+      textAttributes.textStrokeWidth);
   facebook::react::hash_combine_optionals(
       seed,
       textAttributes.fontWeight,
