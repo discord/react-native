@@ -129,9 +129,9 @@ function attachDefaultEventTypes(
   ) {
     // The narrow native API avoids materializing every view manager's constants
     // just to determine which default event types should be attached.
-    const defaultEventTypes = UIManager.getDefaultEventTypes();
-    merge(viewConfig, defaultEventTypes);
-    return;
+    // getNativeComponentAttributes returns this function's result, so this
+    // branch must return the config too, like the branches below.
+    return nullthrows(merge(viewConfig, UIManager.getDefaultEventTypes()));
   }
 
   const constants = UIManager.getConstants();

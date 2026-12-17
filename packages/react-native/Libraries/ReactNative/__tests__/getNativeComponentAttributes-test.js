@@ -62,3 +62,52 @@ describe('getNativeComponentAttributes', () => {
     expect(viewConfig.hasOwnProperty).toBe(hasOwnPropertyEvent);
   });
 });
+
+describe('getNativeComponentAttributes with view configs loaded on demand', () => {
+  const originalBridgeless = global.RN$Bridgeless;
+  const originalOptimization = global.RN$discordUiManagerOptimization;
+
+  afterEach(() => {
+    global.RN$Bridgeless = originalBridgeless;
+    global.RN$discordUiManagerOptimization = originalOptimization;
+    mockDefaultEventTypes = {};
+  });
+
+  function loadInOnDemandMode() {
+    global.RN$Bridgeless = true;
+    global.RN$discordUiManagerOptimization = 2;
+    let getAttributes;
+    let uiManager;
+    jest.isolateModules(() => {
+      getAttributes = require('../getNativeComponentAttributes').default;
+      uiManager = require('../UIManager').default;
+    });
+    return {getAttributes, uiManager};
+  }
+
+  it('returns the view config with the default event types attached', () => {
+    const topPressEvent = {
+      phasedRegistrationNames: {bubbled: 'onPress', captured: 'onPressCapture'},
+    };
+    mockDefaultEventTypes = {bubblingEventTypes: {topPress: topPressEvent}};
+    const {getAttributes, uiManager} = loadInOnDemandMode();
+    const getConstants = jest.spyOn(uiManager, 'getConstants');
+
+    const viewConfig = getAttributes('TestView');
+
+    expect(viewConfig).not.toBeNull();
+    expect(viewConfig).toBeDefined();
+    expect(viewConfig.validAttributes.fontVariationSettings).toEqual(
+      fontVariationSettingsAttribute,
+    );
+    expect(viewConfig.bubblingEventTypes.topPress).toBe(topPressEvent);
+    // On demand, the full constants are never built.
+    expect(getConstants).not.toHaveBeenCalled();
+  });
+
+  it('returns null when the view manager has no config', () => {
+    const {getAttributes} = loadInOnDemandMode();
+
+    expect(getAttributes('MissingView')).toBeNull();
+  });
+});
