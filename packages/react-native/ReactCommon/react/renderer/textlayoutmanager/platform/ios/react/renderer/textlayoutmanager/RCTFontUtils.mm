@@ -443,7 +443,11 @@ UIFont *RCTFontWithFontProperties(RCTFontProperties fontProperties)
           }
 
           fontNames = updatedFontNames;
-        } else {
+        }
+
+        // Neither the family nor any name in the list is installed. This can't be an `else` of the
+        // check above: `componentsSeparatedByString:` always returns at least one component.
+        if (fontNames.count == 0) {
           // Failback to system font.
           font = RCTDefaultFontWithFontProperties(fontProperties);
         }
