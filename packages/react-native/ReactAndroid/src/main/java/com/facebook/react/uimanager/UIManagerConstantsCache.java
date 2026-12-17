@@ -31,7 +31,7 @@ import java.util.concurrent.CountDownLatch;
  * When enabled, getters block until that single background load finishes:
  *   • getCachedConstants() → Map<String,Object> or null
  *   • getCachedBubblingEventsTypes() → Map<String,Object> or null
- *   • getUIManagerConstantsAsWritableMap() → WritableNativeMap or null
+ *   • getUIManagerConstantsAsWritableMap() → a new WritableNativeMap on every call, or null
  *
  * saveConstantsAndBubblingEventsTypes(...) synchronously serializes and writes the supplied maps.
  * It does not update the in-memory maps loaded during init(...).
@@ -57,9 +57,6 @@ public class UIManagerConstantsCache {
 
     /** In-memory store of the parsed Map<String,Object> (bubblingEventTypes only). */
     private Map<String,Object> cachedBubblingEventsTypes = null;
-
-    /** In-memory store of the pre-built WritableNativeMap for full constants. */
-    private WritableNativeMap cachedNativeMap = null;
 
     /** Latch that background-loads both JSON blobs exactly once. */
     private final CountDownLatch loadLatch = new CountDownLatch(1);
@@ -240,12 +237,16 @@ public class UIManagerConstantsCache {
     }
 
     /**
-     * Blocks until the background load finishes, then returns the full constants as a
-     * WritableNativeMap, building it on the first call.
+     * Blocks until the background load finishes, then returns the full constants as a new
+     * WritableNativeMap.
      *
      * The map is built here rather than on the loading thread because constructing a
      * WritableNativeMap loads React Native's native library, which callers of this method
      * already require.
+     *
+     * A new map is built on every call because the native side consumes the map it receives, and
+     * a consumed map cannot be read again. Every React instance created in the process (for
+     * example after a reload) asks for the constants again.
      *
      * @return WritableNativeMap or null if no full-constants available.
      */
@@ -261,10 +262,7 @@ public class UIManagerConstantsCache {
             return null;
         }
         synchronized (this) {
-            if (cachedNativeMap == null && cachedConstants != null) {
-                cachedNativeMap = Arguments.makeNativeMap(cachedConstants);
-            }
-            return cachedNativeMap;
+            return cachedConstants == null ? null : Arguments.makeNativeMap(cachedConstants);
         }
     }
 
