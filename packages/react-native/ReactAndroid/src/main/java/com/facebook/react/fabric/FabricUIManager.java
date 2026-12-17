@@ -108,9 +108,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * We instruct ProGuard not to strip out any fields or methods, because many of these methods are
@@ -203,7 +203,12 @@ public class FabricUIManager
   @ThreadConfined(UI)
   private final Set<SynchronousEvent> mSynchronousEvents = new HashSet<>();
 
-  private final AtomicReference<Runnable> mScheduledMountRunnable = new AtomicReference<>();
+  /**
+   * Pull model (usePullModelOnAndroid): the pending mount of each surface, by surface id. A mount
+   * pulls the surface's latest revision, so it replaces an earlier pending mount of the same
+   * surface, but not the pending mounts of other surfaces.
+   */
+  private final Map<Integer, Runnable> mScheduledMountRunnables = new ConcurrentHashMap<>();
 
   /**
    * Queue of surface IDs that need their React revision merged. Drained during doFrame so that
@@ -450,8 +455,8 @@ public class FabricUIManager
   @SuppressWarnings("unused")
   @AnyThread
   @ThreadConfined(ANY)
-  private void scheduleMountRunnable(Runnable runnable) {
-    mScheduledMountRunnable.set(runnable);
+  private void scheduleMountRunnable(int surfaceId, Runnable runnable) {
+    mScheduledMountRunnables.put(surfaceId, runnable);
     // 0.89: with disableIdleMountItemFrameCallbackRearmAndroid the DISPATCH_UI callback may be
     // idle; re-arm it so the pulled transaction runs on the next frame (no-op if already armed).
     mDispatchUIFrameCallback.schedule();
@@ -1789,19 +1794,27 @@ public class FabricUIManager
       try {
         mMountItemDispatcher.dispatchPreMountItems(frameTimeNanos);
 
-        // When using the pull model, the FabricMountingManager is setting a runnable
-        // that will call pullTransaction + executeMount.
+        // When using the pull model, the FabricMountingManager sets a runnable for each surface
+        // that commits, which will call pullTransaction + executeMount.
         // This way we calculate the transaction only on the UI thread when we are ready to mount.
         // This requires props 2.0 to be enabled to we can go from A -> C (without having to go through B,
         // which might be skipped in this architecture)
-        Runnable runnable = null;
-        if (ReactNativeFeatureFlags.usePullModelOnAndroid()) {
-          runnable = mScheduledMountRunnable.getAndSet(null);
+        boolean didRunScheduledMount = false;
+        if (ReactNativeFeatureFlags.usePullModelOnAndroid()
+            && !mScheduledMountRunnables.isEmpty()) {
+          // Run the pending mount of every surface that has one. A mount scheduled while this
+          // loop runs (a commit from the UI thread) runs in this loop if its surface's turn is
+          // still to come, else on the next frame, which scheduleMountRunnable arms.
+          for (Integer surfaceId : new ArrayList<>(mScheduledMountRunnables.keySet())) {
+            Runnable runnable = mScheduledMountRunnables.remove(surfaceId);
+            if (runnable != null) {
+              didRunScheduledMount = true;
+              runnable.run();
+            }
+          }
         }
 
-        if (runnable != null) {
-          runnable.run();
-        } else {
+        if (!didRunScheduledMount) {
           // This is either the:
           // - default case when not using the pull model, or
           // - the second case. There are no mounting transaction to pull, BUT, there

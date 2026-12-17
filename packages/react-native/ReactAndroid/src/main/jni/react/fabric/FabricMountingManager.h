@@ -80,7 +80,7 @@ class FabricMountingManager final {
 
   void scheduleMount(const std::shared_ptr<const MountingCoordinator>& mountingCoordinator);
 
-  void scheduleMountRunnable(std::function<void()> &&f);
+  void scheduleMountRunnable(SurfaceId surfaceId, std::function<void()> &&f);
 
   void dispatchCommand(const ShadowView &shadowView, const std::string &commandName, const folly::dynamic &args);
 
