@@ -7,6 +7,7 @@
 
 package com.facebook.react.uimanager
 
+import android.content.pm.PackageInfo
 import com.tencent.mmkv.MMKV
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
@@ -35,6 +36,38 @@ class UIManagerConstantsCacheTest {
       mmkv.verifyNoInteractions()
     }
   }
+
+  @Test
+  fun cacheVersionKeyChangesWhenTheApkIsUpdatedUnderTheSameVersionName() {
+    val installed = packageInfo(versionName = "adhoc", lastUpdateTime = 1_000L)
+    val sameApk = packageInfo(versionName = "adhoc", lastUpdateTime = 1_000L)
+    val updated = packageInfo(versionName = "adhoc", lastUpdateTime = 2_000L)
+
+    assertThat(UIManagerConstantsCache.cacheVersionKey(sameApk))
+        .isEqualTo(UIManagerConstantsCache.cacheVersionKey(installed))
+    assertThat(UIManagerConstantsCache.cacheVersionKey(updated))
+        .isNotEqualTo(UIManagerConstantsCache.cacheVersionKey(installed))
+  }
+
+  @Test
+  fun cacheVersionKeyDoesNotMatchAKeyWrittenAsTheVersionNameAlone() {
+    val installed = packageInfo(versionName = "1.2.3", lastUpdateTime = 1_000L)
+
+    assertThat(UIManagerConstantsCache.cacheVersionKey(installed)).isNotEqualTo("1.2.3")
+  }
+
+  @Test
+  fun cacheVersionKeyIsNotNullWithoutAVersionName() {
+    val installed = packageInfo(versionName = null, lastUpdateTime = 1_000L)
+
+    assertThat(UIManagerConstantsCache.cacheVersionKey(installed)).isNotNull()
+  }
+
+  private fun packageInfo(versionName: String?, lastUpdateTime: Long): PackageInfo =
+      PackageInfo().apply {
+        this.versionName = versionName
+        this.lastUpdateTime = lastUpdateTime
+      }
 
   private fun newCache(): UIManagerConstantsCache {
     val constructor = UIManagerConstantsCache::class.java.getDeclaredConstructor()
