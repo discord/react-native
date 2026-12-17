@@ -43,6 +43,7 @@
 #include <react/renderer/element/Element.h>
 #include <react/renderer/element/testUtils.h>
 #include <react/renderer/mounting/MountingCoordinator.h>
+#include <react/renderer/mounting/ShadowTree.h>
 #include <react/renderer/mounting/ShadowTreeRevision.h>
 #include <react/renderer/runtimescheduler/RuntimeScheduler.h>
 #include <react/renderer/scheduler/Scheduler.h>
@@ -57,6 +58,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <queue>
 #include <utility>
 
@@ -106,7 +108,15 @@ class RecordingDelegate : public SchedulerDelegate {
     ++shouldRenderTransactionsCount_;
   }
 
-  void schedulerShouldMergeReactRevision(SurfaceId /*unused*/) override {}
+  void schedulerShouldMergeReactRevision(SurfaceId /*unused*/) override {
+    // The call the rendering-update lambda enqueued by
+    // Scheduler::uiManagerDidFinishReactCommit makes after it promotes a
+    // React revision (commit branching only).
+    ASSERT_EQ(aliveMagic_, kAlive)
+        << "schedulerShouldMergeReactRevision invoked after delegate "
+        << "destruction (use-after-free)";
+    ++shouldMergeReactRevisionCount_;
+  }
   void schedulerDidRequestPreliminaryViewAllocation(
       const ShadowNode& /*unused*/) override {}
   void schedulerDidDispatchCommand(
@@ -153,12 +163,16 @@ class RecordingDelegate : public SchedulerDelegate {
   int didDispatchCommandCount() const {
     return didDispatchCommandCount_;
   }
+  int shouldMergeReactRevisionCount() const {
+    return shouldMergeReactRevisionCount_;
+  }
 
  private:
   uint64_t aliveMagic_{kAlive};
   int didFinishTransactionCount_{0};
   int shouldRenderTransactionsCount_{0};
   int didDispatchCommandCount_{0};
+  int shouldMergeReactRevisionCount_{0};
 };
 
 // EventBeat stub. Scheduler instantiates one through the toolbox factory but
@@ -206,9 +220,14 @@ class TestExecutorQueue {
 //     pendingRenderingUpdates_ and drains them at end-of-tick, which is the
 //     ordering required to expose the race. RuntimeScheduler_Legacy runs
 //     scheduleRenderingUpdate inline, collapsing the window we want to test.
+//   - enableFabricCommitBranching: ON only for the tests that commit on the
+//     React branch, which is the only path that reaches
+//     Scheduler::uiManagerDidFinishReactCommit.
 class TestFeatureFlags : public ReactNativeFeatureFlagsDefaults {
  public:
-  explicit TestFeatureFlags(bool guardEnabled) : guardEnabled_(guardEnabled) {}
+  TestFeatureFlags(bool guardEnabled, bool commitBranchingEnabled)
+      : guardEnabled_(guardEnabled),
+        commitBranchingEnabled_(commitBranchingEnabled) {}
 
   bool enableBridgelessArchitecture() override {
     return true;
@@ -216,9 +235,13 @@ class TestFeatureFlags : public ReactNativeFeatureFlagsDefaults {
   bool enableSchedulerDelegateInvalidation() override {
     return guardEnabled_;
   }
+  bool enableFabricCommitBranching() override {
+    return commitBranchingEnabled_;
+  }
 
  private:
   bool guardEnabled_;
+  bool commitBranchingEnabled_;
 };
 
 // Builds a ComponentRegistryFactory with just the descriptors needed for the
@@ -245,9 +268,9 @@ ComponentRegistryFactory makeComponentRegistryFactory() {
 // a real Scheduler and drive uiManagerDidFinishTransaction end-to-end.
 class SchedulerDelegateInvalidationTest : public ::testing::Test {
  protected:
-  void setUp(bool guardEnabled) {
-    ReactNativeFeatureFlags::override(
-        std::make_unique<TestFeatureFlags>(guardEnabled));
+  void setUp(bool guardEnabled, bool commitBranchingEnabled = false) {
+    ReactNativeFeatureFlags::override(std::make_unique<TestFeatureFlags>(
+        guardEnabled, commitBranchingEnabled));
 
     runtime_ = facebook::hermes::makeHermesRuntime(
         ::hermes::vm::RuntimeConfig::Builder()
@@ -333,6 +356,10 @@ class SchedulerDelegateInvalidationTest : public ::testing::Test {
   }
 
   void TearDown() override {
+    if (reactBranchSurfaceId_.has_value() && scheduler_) {
+      scheduler_->getUIManager()->getShadowTreeRegistry().remove(
+          *reactBranchSurfaceId_);
+    }
     if (surfaceHandler_ && scheduler_ &&
         surfaceHandler_->getStatus() != SurfaceHandler::Status::Unregistered) {
       scheduler_->unregisterSurface(*surfaceHandler_);
@@ -371,6 +398,34 @@ class SchedulerDelegateInvalidationTest : public ::testing::Test {
     ShadowTreeRevision revision{
         .rootShadowNode = rootShadowNode, .number = 1, .telemetry = {}};
     return std::make_shared<MountingCoordinator>(revision);
+  }
+
+  // Adds a shadow tree for `surfaceId` to the scheduler's UIManager and makes
+  // one commit on its React branch. With enableFabricCommitBranching on, the
+  // commit ends in Scheduler::uiManagerDidFinishReactCommit, which enqueues a
+  // rendering-update lambda that promotes the React revision and then asks
+  // the delegate to merge it.
+  void commitOnReactBranch(SurfaceId surfaceId) {
+    auto uiManager = scheduler_->getUIManager();
+    uiManager->getShadowTreeRegistry().add(std::make_unique<ShadowTree>(
+        surfaceId,
+        LayoutConstraints{},
+        LayoutContext{},
+        *uiManager,
+        *contextContainer_));
+    reactBranchSurfaceId_ = surfaceId;
+
+    uiManager->getShadowTreeRegistry().visit(
+        surfaceId, [](const ShadowTree& shadowTree) {
+          shadowTree.commit(
+              [](const RootShadowNode& oldRootShadowNode) {
+                return std::static_pointer_cast<RootShadowNode>(
+                    oldRootShadowNode.ShadowNode::clone({}));
+              },
+              {.enableStateReconciliation = false,
+               .mountSynchronously = false,
+               .source = ShadowTreeCommitSource::React});
+        });
   }
 
   // Drives one event-loop tick by scheduling a no-op task and processing the
@@ -421,6 +476,7 @@ class SchedulerDelegateInvalidationTest : public ::testing::Test {
   std::unique_ptr<SurfaceHandler> surfaceHandler_;
   std::shared_ptr<MountingCoordinator> coordinator_;
   std::shared_ptr<RootShadowNode> rootShadowNode_;
+  std::optional<SurfaceId> reactBranchSurfaceId_;
   bool jsThrowObserved_{false};
   bool postErrorTaskRan_{false};
 };
@@ -624,6 +680,59 @@ TEST_F(
   // (still-alive) delegate.
   runOneEventLoopTick();
   EXPECT_EQ(delegate_->shouldRenderTransactionsCount(), 1);
+}
+
+// ---------------------------------------------------------------------------
+// Test 7 — Sanity for the third lambda site,
+// Scheduler::uiManagerDidFinishReactCommit (commit branching only): with the
+// delegate alive and the guard ON, a React-branch commit enqueues a lambda
+// that promotes the revision and calls schedulerShouldMergeReactRevision on
+// the next tick.
+// ---------------------------------------------------------------------------
+TEST_F(
+    SchedulerDelegateInvalidationTest,
+    Sanity_ReactCommitLambdaMergesWhenDelegateAlive) {
+  setUp(/*guardEnabled=*/true, /*commitBranchingEnabled=*/true);
+
+  commitOnReactBranch(/*surfaceId=*/11);
+  EXPECT_EQ(delegate_->shouldMergeReactRevisionCount(), 0);
+
+  runOneEventLoopTick();
+  EXPECT_EQ(delegate_->shouldMergeReactRevisionCount(), 1);
+}
+
+// ---------------------------------------------------------------------------
+// Test 8 — The React-commit lambda captures the delegate by raw pointer like
+// the other two sites. With the guard ON, detaching the delegate before the
+// queue drains makes the lambda no-op instead of calling the old delegate.
+// ---------------------------------------------------------------------------
+TEST_F(
+    SchedulerDelegateInvalidationTest,
+    GuardEnabled_ReactCommitLambda_DelegateDetachedIsDropped) {
+  setUp(/*guardEnabled=*/true, /*commitBranchingEnabled=*/true);
+
+  commitOnReactBranch(/*surfaceId=*/11);
+
+  scheduler_->setDelegate(nullptr);
+  runOneEventLoopTick();
+  EXPECT_EQ(delegate_->shouldMergeReactRevisionCount(), 0);
+}
+
+// ---------------------------------------------------------------------------
+// Test 9 — Same as Test 8 with the guard OFF: the lambda still calls the
+// detached delegate, which would be a use-after-free had it been destroyed.
+// The delegate is kept alive so the stale call can be observed directly.
+// ---------------------------------------------------------------------------
+TEST_F(
+    SchedulerDelegateInvalidationTest,
+    GuardDisabled_ReactCommitLambda_DelegateDetachedCallsStaleDelegate) {
+  setUp(/*guardEnabled=*/false, /*commitBranchingEnabled=*/true);
+
+  commitOnReactBranch(/*surfaceId=*/11);
+
+  scheduler_->setDelegate(nullptr);
+  runOneEventLoopTick();
+  EXPECT_EQ(delegate_->shouldMergeReactRevisionCount(), 1);
 }
 
 } // namespace facebook::react
