@@ -10,6 +10,7 @@
 #import <React/RCTLog.h>
 #import <React/RCTStatusBarAppearance.h>
 #import <React/RCTSurfaceTouchHandler.h>
+#import <React/UIViewController+React.h>
 
 @implementation RCTFabricModalHostViewController {
   CGRect _lastViewBounds;
@@ -86,10 +87,19 @@
 }
 #endif
 
+// Views inside the modal resolve this controller as their view controller, so it notifies the
+// appearance listeners (autoFocus waits for viewDidAppear), like RCTViewController does.
+- (void)viewDidAppear:(BOOL)animated
+{
+  [super viewDidAppear:animated];
+  [self reactNotifyViewControllerDidAppear:animated];
+}
+
 - (void)viewDidDisappear:(BOOL)animated
 {
   [super viewDidDisappear:animated];
   _lastViewBounds = CGRectZero;
+  [self reactNotifyViewControllerDidDisappear:animated];
 }
 
 #if RCT_DEV && TARGET_OS_IOS
