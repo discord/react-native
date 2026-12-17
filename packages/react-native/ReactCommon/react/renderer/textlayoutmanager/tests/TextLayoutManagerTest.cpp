@@ -49,6 +49,27 @@ TEST(TextLayoutManagerTest, maxFontSizeMultiplierAffectsLayoutCacheHash) {
       textAttributesHashLayoutWise(lhs), textAttributesHashLayoutWise(rhs));
 }
 
+// The text stroke widens the measured size by its width, so the same text
+// with and without a stroke must not share a cached measurement.
+TEST(TextLayoutManagerTest, textStrokeWidthAffectsLayoutCacheEquality) {
+  TextAttributes lhs;
+  TextAttributes rhs;
+
+  rhs.textStrokeWidth = 2;
+
+  EXPECT_FALSE(areTextAttributesEquivalentLayoutWise(lhs, rhs));
+}
+
+TEST(TextLayoutManagerTest, textStrokeWidthAffectsLayoutCacheHash) {
+  TextAttributes lhs;
+  TextAttributes rhs;
+
+  rhs.textStrokeWidth = 2;
+
+  EXPECT_NE(
+      textAttributesHashLayoutWise(lhs), textAttributesHashLayoutWise(rhs));
+}
+
 TEST(TextLayoutManagerTest, fontVariationSettingsAffectLayoutCacheEquality) {
   TextAttributes lhs;
   TextAttributes rhs;
@@ -97,12 +118,13 @@ TEST(TextLayoutManagerTest, everyLayoutAttributeAffectsEqualityAndHash) {
   baseline.allowFontScaling = true;
   baseline.dynamicTypeRamp = DynamicTypeRamp::Body;
   baseline.alignment = TextAlignment::Natural;
+  baseline.textStrokeWidth = 2;
 
   struct TestCase {
     const char* name;
     void (*mutate)(TextAttributes&);
   };
-  const std::array<TestCase, 13> testCases{{
+  const std::array<TestCase, 14> testCases{{
       {.name = "fontFamily",
        .mutate =
            [](TextAttributes& attributes) {
@@ -161,6 +183,11 @@ TEST(TextLayoutManagerTest, everyLayoutAttributeAffectsEqualityAndHash) {
            [](TextAttributes& attributes) {
              attributes.alignment = TextAlignment::Center;
            }},
+      {.name = "textStrokeWidth",
+       .mutate =
+           [](TextAttributes& attributes) {
+             attributes.textStrokeWidth = 3;
+           }},
   }};
 
   for (const auto& testCase : testCases) {
@@ -190,6 +217,7 @@ TEST(TextLayoutManagerTest, equivalentPopulatedLayoutAttributesHashEqually) {
   lhs.allowFontScaling = true;
   lhs.dynamicTypeRamp = DynamicTypeRamp::Body;
   lhs.alignment = TextAlignment::Center;
+  lhs.textStrokeWidth = 2;
 
   auto rhs = lhs;
 
