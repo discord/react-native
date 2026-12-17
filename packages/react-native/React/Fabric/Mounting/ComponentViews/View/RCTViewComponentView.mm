@@ -115,6 +115,7 @@ static BOOL RCTViewIsInteractiveAccessibilityElement(UIView *view, const ViewPro
   NSMutableArray<CALayer *> *_boxShadowLayers;
   CALayer *_filterLayer;
   NSMutableArray<CALayer *> *_backgroundImageLayers;
+  BOOL _hasImageSubviewMasks;
   BOOL _needsInvalidateLayer;
   BOOL _isJSResponder;
   BOOL _removeClippedSubviews;
@@ -887,6 +888,7 @@ static BOOL RCTEdgeInsetsEqualWithThreshold(UIEdgeInsets lhs, UIEdgeInsets rhs, 
   [_filterLayer removeFromSuperlayer];
   _filterLayer = nil;
   [self clearExistingBackgroundImageLayers];
+  [self _clearImageSubviewMasks];
 
   [self _setLastSentSafeAreaInsets:nil];
   _propKeysManagedByAnimated_DO_NOT_USE_THIS_IS_BROKEN = nil;
@@ -1473,6 +1475,7 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
 
   // clipping
   self.currentContainerView.layer.mask = nil;
+  BOOL needsImageSubviewMasks = NO;
   if (self.currentContainerView.clipsToBounds) {
     BOOL clipToPaddingBox = ReactNativeFeatureFlags::enableIOSViewClipToPaddingBox();
     if (!clipToPaddingBox) {
@@ -1486,23 +1489,13 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
         self.currentContainerView.layer.mask = maskLayer;
       }
 
-      if (!layerCornersAreRepresentable &&
+      // If the subview is an image view, we have to apply the mask directly to the image view's layer,
+      // otherwise the image might overflow with the border radius.
+      // Applying a mask is rendering wise expensive so we only apply it when needed, which is only
+      // for none uniform border radii (that are actually visible by color).
+      needsImageSubviewMasks = !layerCornersAreRepresentable &&
           (borderMetrics.borderColors.left || borderMetrics.borderColors.right || borderMetrics.borderColors.top ||
-           borderMetrics.borderColors.bottom)) {
-        for (UIView *subview in self.currentContainerView.subviews) {
-          if ([subview isKindOfClass:[UIImageView class]]) {
-              RCTCornerInsets cornerInsets = RCTGetCornerInsets(
-                  RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
-                  RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths));
-
-              // If the subview is an image view, we have to apply the mask directly to the image view's layer,
-              // otherwise the image might overflow with the border radius.
-              // Applying a mask is rendering wise expensive so we only apply it when needed, which is only
-              // for none uniform border radii (that are actually visible by color).
-              subview.layer.mask = [self createMaskLayer:subview.bounds cornerInsets:cornerInsets];
-          }
-        }
-      }
+           borderMetrics.borderColors.bottom);
     } else if (
         !borderMetrics.borderWidths.isUniform() || borderMetrics.borderWidths.left != 0 ||
         !layerCornersAreRepresentable) {
@@ -1513,6 +1506,34 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
       self.currentContainerView.layer.mask = maskLayer;
     } else {
       RCTApplyLayerCornerConfiguration(self.currentContainerView.layer, *layerCornerConfiguration);
+    }
+  }
+
+  if (needsImageSubviewMasks) {
+    RCTCornerInsets cornerInsets = RCTGetCornerInsets(
+        RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii),
+        RCTUIEdgeInsetsFromEdgeInsets(borderMetrics.borderWidths));
+    for (UIView *subview in self.currentContainerView.subviews) {
+      if ([subview isKindOfClass:[UIImageView class]]) {
+        subview.layer.mask = [self createMaskLayer:subview.bounds cornerInsets:cornerInsets];
+      }
+    }
+    _hasImageSubviewMasks = YES;
+  } else {
+    // A mask from an earlier update would keep clipping the image to radii and a size it no longer has.
+    [self _clearImageSubviewMasks];
+  }
+}
+
+- (void)_clearImageSubviewMasks
+{
+  if (!_hasImageSubviewMasks) {
+    return;
+  }
+  _hasImageSubviewMasks = NO;
+  for (UIView *subview in self.currentContainerView.subviews) {
+    if ([subview isKindOfClass:[UIImageView class]]) {
+      subview.layer.mask = nil;
     }
   }
 }
