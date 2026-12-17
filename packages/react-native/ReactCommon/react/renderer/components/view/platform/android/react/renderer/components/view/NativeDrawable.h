@@ -31,6 +31,8 @@ struct NativeDrawable {
     std::optional<Float> rippleRadius{};
     bool borderless{false};
     std::optional<Float> alpha{};
+    // Discord: corner radius of the rounded-rectangle ripple mask.
+    std::optional<Float> rippleCornerRadius{};
 
     bool operator==(const Ripple &rhs) const
     {
@@ -40,8 +42,16 @@ struct NativeDrawable {
                  this->colorFallback,
                  this->borderless,
                  this->rippleRadius,
-                 this->alpha) ==
-          std::tie(rhs.color, rhs.colorResourcePaths, rhs.colorFallback, rhs.borderless, rhs.rippleRadius, rhs.alpha);
+                 this->alpha,
+                 this->rippleCornerRadius) ==
+          std::tie(
+                 rhs.color,
+                 rhs.colorResourcePaths,
+                 rhs.colorFallback,
+                 rhs.borderless,
+                 rhs.rippleRadius,
+                 rhs.alpha,
+                 rhs.rippleCornerRadius);
     }
   };
 
@@ -93,6 +103,7 @@ static inline void fromRawValue(const PropsParserContext &context, const RawValu
     auto borderless = map.find("borderless");
     auto rippleRadius = map.find("rippleRadius");
     auto alpha = map.find("alpha");
+    auto rippleCornerRadius = map.find("rippleCornerRadius");
 
     std::optional<SharedColor> parsedColor{};
     std::optional<std::vector<std::string>> parsedColorResourcePaths{};
@@ -141,6 +152,9 @@ static inline void fromRawValue(const PropsParserContext &context, const RawValu
                 .borderless =
                     borderless != map.end() && borderless->second.hasType<bool>() ? (bool)borderless->second : false,
                 .alpha = parsedAlpha,
+                .rippleCornerRadius = rippleCornerRadius != map.end() && rippleCornerRadius->second.hasType<Float>()
+                    ? (Float)rippleCornerRadius->second
+                    : std::optional<Float>{},
             },
         .kind = NativeDrawable::Kind::Ripple,
     };

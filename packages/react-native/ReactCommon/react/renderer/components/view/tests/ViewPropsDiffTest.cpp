@@ -152,6 +152,25 @@ TEST(ViewPropsDiffTest, removingAccessibilityValueEmitsNull) {
   });
 }
 
+// Discord: ReactDrawableHelper masks a bounded ripple with a rounded rectangle
+// of rippleCornerRadius, so a change of the radius alone has to be sent too.
+// Props 2.0 also sends the empty theme attribute of a ripple, which Java
+// ignores.
+TEST(ViewPropsDiffTest, emitsRippleCornerRadius) {
+  auto ripple = [](int cornerRadius) {
+    return dynamic::object("type", "RippleAndroid")("color", kRed)(
+        "borderless", false)("rippleCornerRadius", cornerRadius);
+  };
+  auto sentRipple = [&](int cornerRadius) {
+    return dynamic::object(
+        "nativeBackgroundAndroid", ripple(cornerRadius)("attribute", ""));
+  };
+  expectPayloads({
+      {dynamic::object("nativeBackgroundAndroid", ripple(8)), sentRipple(8)},
+      {dynamic::object("nativeBackgroundAndroid", ripple(12)), sentRipple(12)},
+  });
+}
+
 } // namespace facebook::react
 
 #endif
