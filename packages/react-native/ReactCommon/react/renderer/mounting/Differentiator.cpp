@@ -692,7 +692,10 @@ void calculateShadowViewMutationsFlattener(
               treeChildPair,
               (reparentMode == ReparentMode::Flatten
                    ? oldTreeNodePair.shadowView.tag
-                   : parentTagForUpdate),
+                   : (ReactNativeFeatureFlags::
+                              enableFixForParentTagDuringReparenting()
+                          ? parentTagForUpdate
+                          : parentTag)),
               subVisitedNewMap,
               subVisitedOldMap,
               cullingContextForUnvisitedOtherNodes,
