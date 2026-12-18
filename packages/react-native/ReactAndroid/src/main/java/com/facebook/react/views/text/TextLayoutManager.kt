@@ -23,6 +23,7 @@ import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import android.text.TextUtils
+import android.text.style.LeadingMarginSpan
 import android.util.LayoutDirection
 import android.view.Gravity
 import android.view.View
@@ -47,6 +48,7 @@ import com.facebook.react.util.AndroidVersion.VERSION_CODE_VANILLA_ICE_CREAM
 import com.facebook.react.views.text.internal.span.CustomLetterSpacingSpan
 import com.facebook.react.views.text.internal.span.CustomLineHeightSpan
 import com.facebook.react.views.text.internal.span.CustomStyleSpan
+import com.facebook.react.views.text.internal.span.LinearGradientSpan
 import com.facebook.react.views.text.internal.span.ReactAbsoluteSizeSpan
 import com.facebook.react.views.text.internal.span.ReactBackgroundColorSpan
 import com.facebook.react.views.text.internal.span.ReactClickableSpan
@@ -60,6 +62,7 @@ import com.facebook.react.views.text.internal.span.ReactTextPaintHolderSpan
 import com.facebook.react.views.text.internal.span.ReactUnderlineSpan
 import com.facebook.react.views.text.internal.span.SetSpanOperation
 import com.facebook.react.views.text.internal.span.ShadowStyleSpan
+import com.facebook.react.views.text.internal.span.StrokeStyleSpan
 import com.facebook.react.views.text.internal.span.TextInlineViewPlaceholderSpan
 import com.facebook.yoga.YogaMeasureMode
 import com.facebook.yoga.YogaMeasureOutput
@@ -360,6 +363,27 @@ internal object TextLayoutManager {
               ?.let { SetSpanOperation(start, end, it) }
               ?.let { ops.add(it) }
         }
+        val gradientColors = textAttributes.gradientColors
+        if (gradientColors != null && gradientColors.size >= 2) {
+          val effectiveFontSize = textAttributes.fontSize
+          val gradientAngle =
+              if (textAttributes.gradientAngle.isNaN()) 0f else textAttributes.gradientAngle
+          val gradientLength = textAttributes.gradientLength
+          val gradientMode = textAttributes.gradientMode
+          ops.add(
+              SetSpanOperation(
+                  start,
+                  end,
+                  LinearGradientSpan(
+                      start * effectiveFontSize.toFloat(),
+                      gradientColors,
+                      gradientAngle,
+                      gradientLength,
+                      gradientMode,
+                  ),
+              )
+          )
+        }
         if (textAttributes.isBackgroundColorSet) {
           textAttributes.backgroundColor
               ?.let { ReactBackgroundColorSpan(it) }
@@ -439,6 +463,22 @@ internal object TextLayoutManager {
                       textAttributes.textShadowColor,
                   ),
               ),
+          )
+        }
+        if (
+            !textAttributes.textStrokeWidth.isNaN() &&
+                textAttributes.textStrokeWidth > 0 &&
+                textAttributes.isTextStrokeColorSet
+        ) {
+          ops.add(
+              SetSpanOperation(
+                  start,
+                  end,
+                  StrokeStyleSpan(
+                      textAttributes.textStrokeWidth,
+                      textAttributes.textStrokeColor,
+                  ),
+              )
           )
         }
         if (!textAttributes.lineHeight.isNaN()) {
@@ -588,6 +628,27 @@ internal object TextLayoutManager {
           )
         }
 
+        val gradientColors = fragment.props.gradientColors
+        if (gradientColors != null && gradientColors.size >= 2) {
+          val effectiveFontSize = fragment.props.fontSize
+          val gradientAngle =
+              if (fragment.props.gradientAngle.isNaN()) 0f else fragment.props.gradientAngle
+          val gradientLength = fragment.props.gradientLength
+          val gradientMode = fragment.props.gradientMode
+          spannable.setSpan(
+              LinearGradientSpan(
+                  start * effectiveFontSize.toFloat(),
+                  gradientColors,
+                  gradientAngle,
+                  gradientLength,
+                  gradientMode,
+              ),
+              start,
+              end,
+              spanFlags,
+          )
+        }
+
         if (fragment.props.isBackgroundColorSet) {
           spannable.setSpan(
               fragment.props.backgroundColor?.let { ReactBackgroundColorSpan(it) },
@@ -678,6 +739,22 @@ internal object TextLayoutManager {
           )
         }
 
+        if (
+            !fragment.props.textStrokeWidth.isNaN() &&
+                fragment.props.textStrokeWidth > 0 &&
+                fragment.props.isTextStrokeColorSet
+        ) {
+          spannable.setSpan(
+              StrokeStyleSpan(
+                  fragment.props.textStrokeWidth,
+                  fragment.props.textStrokeColor,
+              ),
+              start,
+              end,
+              spanFlags,
+          )
+        }
+
         if (!fragment.props.lineHeight.isNaN()) {
           spannable.setSpan(CustomLineHeightSpan(fragment.props.lineHeight), start, end, spanFlags)
         }
@@ -722,7 +799,24 @@ internal object TextLayoutManager {
       }
     }
 
+    addLeadingMarginForTextEffects(spannable)
     return spannable
+  }
+
+  private fun addLeadingMarginForTextEffects(spannable: Spannable) {
+    val strokeSpan = StrokeStyleSpan.getStrokeSpan(spannable)
+    val shadowSpan = ShadowStyleSpan.getShadowSpan(spannable)
+    val strokeOffset = strokeSpan?.getLeftOffset() ?: 0f
+    val shadowOffset = shadowSpan?.getLeftOffset() ?: 0f
+    val leadingMargin = max(strokeOffset, shadowOffset).toInt()
+    if (leadingMargin > 0) {
+      spannable.setSpan(
+          LeadingMarginSpan.Standard(leadingMargin),
+          0,
+          spannable.length,
+          Spanned.SPAN_INCLUSIVE_INCLUSIVE,
+      )
+    }
   }
 
   @VisibleForTesting
@@ -843,6 +937,7 @@ internal object TextLayoutManager {
         op.execute(sb, priorityIndex)
       }
 
+      addLeadingMarginForTextEffects(sb)
       reactTextViewManagerCallback?.onPostProcessSpannable(sb)
       return sb
     }

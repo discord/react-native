@@ -159,7 +159,8 @@ static bool hasSamePayload(const ImageSource& lhs, const ImageSource& rhs) {
              lhs.body,
              lhs.method,
              lhs.cache,
-             lhs.headers) ==
+             lhs.headers,
+             lhs.isForceCached) ==
       std::tie(
              rhs.type,
              rhs.uri,
@@ -169,7 +170,8 @@ static bool hasSamePayload(const ImageSource& lhs, const ImageSource& rhs) {
              rhs.body,
              rhs.method,
              rhs.cache,
-             rhs.headers);
+             rhs.headers,
+             rhs.isForceCached);
 }
 
 ComponentName ImageProps::getDiffPropsImplementationTarget() const {

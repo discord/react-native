@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<47319cdefc0c285543046e6dd7d835d0>>
+ * @generated SignedSource<<fa424b046022e25cf076fcac20e6c5d0>>
  */
 
 /**
@@ -164,6 +164,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::disableViewPreallocationAndroid();
   }
 
+  double discordUiManagerOptimization() override {
+    auto value = values_["discordUiManagerOptimization"];
+    if (!value.isNull()) {
+      return value.getDouble();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::discordUiManagerOptimization();
+  }
+
   bool enableAccessibilityOrder() override {
     auto value = values_["enableAccessibilityOrder"];
     if (!value.isNull()) {
@@ -299,6 +308,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::enableFabricLogs();
   }
 
+  bool enableFixForParentTagDuringReparenting() override {
+    auto value = values_["enableFixForParentTagDuringReparenting"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableFixForParentTagDuringReparenting();
+  }
+
   bool enableFlexboxAutoMinSizeInStrictMode() override {
     auto value = values_["enableFlexboxAutoMinSizeInStrictMode"];
     if (!value.isNull()) {
@@ -324,6 +342,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableIOSCompressedTextFrameAdjustment();
+  }
+
+  bool enableIOSExperimentalAutoFocusImplementation() override {
+    auto value = values_["enableIOSExperimentalAutoFocusImplementation"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableIOSExperimentalAutoFocusImplementation();
   }
 
   bool enableIOSTextBaselineOffsetPerLine() override {
@@ -513,6 +540,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::enableResizeObserverByDefault();
+  }
+
+  bool enableSchedulerDelegateInvalidation() override {
+    auto value = values_["enableSchedulerDelegateInvalidation"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::enableSchedulerDelegateInvalidation();
   }
 
   bool enableSwiftUIBasedFilters() override {
@@ -749,6 +785,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::redBoxV2IOS();
   }
 
+  bool runtimeCrashUiThreadUtils() override {
+    auto value = values_["runtimeCrashUiThreadUtils"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::runtimeCrashUiThreadUtils();
+  }
+
   bool shouldPressibilityUseW3CPointerEventsForHover() override {
     auto value = values_["shouldPressibilityUseW3CPointerEventsForHover"];
     if (!value.isNull()) {
@@ -857,6 +902,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::useNestedScrollViewAndroid();
   }
 
+  bool usePullModelOnAndroid() override {
+    auto value = values_["usePullModelOnAndroid"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::usePullModelOnAndroid();
+  }
+
   bool useSharedAnimatedBackend() override {
     auto value = values_["useSharedAnimatedBackend"];
     if (!value.isNull()) {
@@ -866,6 +920,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     return ReactNativeFeatureFlagsDefaults::useSharedAnimatedBackend();
   }
 
+  bool useSilenceErrorSMMViewNotFound() override {
+    auto value = values_["useSilenceErrorSMMViewNotFound"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::useSilenceErrorSMMViewNotFound();
+  }
+
   bool useTraitHiddenOnAndroid() override {
     auto value = values_["useTraitHiddenOnAndroid"];
     if (!value.isNull()) {
@@ -873,6 +936,15 @@ class ReactNativeFeatureFlagsDynamicProvider : public ReactNativeFeatureFlagsDef
     }
 
     return ReactNativeFeatureFlagsDefaults::useTraitHiddenOnAndroid();
+  }
+
+  bool useTraitHiddenOnIOS() override {
+    auto value = values_["useTraitHiddenOnIOS"];
+    if (!value.isNull()) {
+      return value.getBool();
+    }
+
+    return ReactNativeFeatureFlagsDefaults::useTraitHiddenOnIOS();
   }
 
   bool useTurboModuleInterop() override {

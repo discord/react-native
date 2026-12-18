@@ -10,6 +10,7 @@
 package com.facebook.react.fabric
 
 import android.app.Activity
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import com.facebook.react.ReactRootView
@@ -30,6 +31,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -117,13 +119,20 @@ class SurfaceMountingManagerViewTransitionTest {
     smm.createViews(SCREEN, CARRIER)
     smm.addViewAt(surfaceId, SCREEN, 0)
     smm.addViewAt(SCREEN, CARRIER, 0)
+    val screen = smm.viewGroup(SCREEN)
     val carrier = smm.getView(CARRIER)
 
-    smm.viewGroup(SCREEN).startViewTransition(carrier)
+    screen.startViewTransition(carrier)
     smm.removeViewAt(CARRIER, SCREEN, 0)
     assertThat(carrier.isAttachedToWindow).isTrue()
 
+    // This fork does not release the hold of a child that is attached to a window: its add waits
+    // in the ViewTransitionCoordinator until the transition ends and the child detaches.
     smm.addViewAt(surfaceId, CARRIER, 1)
+    assertThat(carrier.parent).isSameAs(screen)
+
+    screen.endViewTransition(carrier)
+    shadowOf(Looper.getMainLooper()).idle()
     assertThat(carrier.parent).isSameAs(smm.viewGroup(surfaceId))
     assertThat(carrier.isAttachedToWindow).isTrue()
 

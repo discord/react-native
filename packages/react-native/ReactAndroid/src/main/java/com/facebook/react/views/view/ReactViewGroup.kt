@@ -61,6 +61,7 @@ import com.facebook.react.uimanager.ReactClippingViewGroup
 import com.facebook.react.uimanager.ReactClippingViewGroupHelper.calculateClippingRect
 import com.facebook.react.uimanager.ReactOverflowViewWithInset
 import com.facebook.react.uimanager.ReactPointerEventsView
+import com.facebook.react.uimanager.common.ViewUtil.getUIManagerType
 import com.facebook.react.uimanager.style.BorderRadiusProp
 import com.facebook.react.uimanager.style.BorderStyle
 import com.facebook.react.uimanager.style.LogicalEdge
@@ -163,6 +164,12 @@ public open class ReactViewGroup public constructor(context: Context?) :
   internal var nativeBackgroundMap: ReadableMap? = null
   internal var nativeForegroundMap: ReadableMap? = null
 
+  /**
+   * When set to true on a child [ReactViewGroup], that child will never be clipped by
+   * parent clipping logic (e.g., when `removeClippedSubviews` is enabled on the parent).
+   */
+  public var preventClipping: Boolean = false
+
   // Cached result of the descendant-elevation scan so the per-draw [hasOverlappingRendering]
   // callback reads an O(1) value instead of walking the subtree each time. null means invalid
   // (recomputed lazily on the next query); true/false is the memoized answer. Marked stale from the
@@ -202,6 +209,7 @@ public open class ReactViewGroup public constructor(context: Context?) :
     childrenRemovedWhileTransitioning = null
     nativeBackgroundMap = null
     nativeForegroundMap = null
+    preventClipping = false
   }
 
   internal open fun recycleView() {
@@ -591,6 +599,8 @@ public open class ReactViewGroup public constructor(context: Context?) :
     // it won't be size and located properly.
     val isAnimating = child.animation?.hasEnded() == false
 
+    val childPreventClipping = (child as? ReactViewGroup)?.preventClipping == true
+
     val shouldSkipView = excludedViewsSet?.contains(child.id) == true
     if (excludedViewsSet != null) {
       needUpdateClippingRecursive = true
@@ -601,21 +611,23 @@ public open class ReactViewGroup public constructor(context: Context?) :
             !isViewClipped(child, idx) &&
             !isAnimating &&
             child !== focusedChild &&
-            !shouldSkipView
+            !shouldSkipView &&
+            !childPreventClipping
     ) {
       setViewClipped(child, true)
       // We can try saving on invalidate call here as the view that we remove is out of visible area
       // therefore invalidation is not necessary.
       removeViewInLayout(child)
       needUpdateClippingRecursive = true
-    } else if ((shouldSkipView || intersects) && isViewClipped(child, idx)) {
+    } else if ((((shouldSkipView || intersects) && isViewClipped(child, idx)) || childPreventClipping) &&
+        child.parent == null) {
       val adjustedIdx = idx - clippedSoFar
       check(adjustedIdx >= 0)
       setViewClipped(child, false)
       addViewInLayout(child, adjustedIdx, defaultLayoutParam, true)
       invalidate()
       needUpdateClippingRecursive = true
-    } else if (intersects) {
+    } else if (intersects || childPreventClipping) {
       // If there is any intersection we need to inform the child to update its clipping rect
       needUpdateClippingRecursive = true
     }
@@ -1149,6 +1161,85 @@ public open class ReactViewGroup public constructor(context: Context?) :
     }
     accessibilityStateChangeListener = null
   }
+
+  //#region debug helper
+  public fun describeViewAncestry(start: View): String {
+    val sb = StringBuilder()
+    var v: View? = start
+    var depth = 0
+    while (v != null) {
+      val nativeId = v.getTag(R.id.view_tag_native_id)
+      val testId = v.getTag(R.id.react_test_id)
+      val uiType = getUIManagerType(v).toString()
+      val cd = v.contentDescription
+      sb.append("#").append(depth)
+        .append(" class=").append(v::class.java.name)
+        .append(" tag=").append(v.id)
+        .append(" ui=").append(uiType)
+      if (nativeId != null) sb.append(" nativeID=").append(nativeId)
+      if (testId != null) sb.append(" testID=").append(testId)
+      if (cd != null) sb.append(" contentDesc=").append(cd)
+      sb.append('\n')
+      val p = v.parent
+      v = if (p is View) p else null
+      depth++
+    }
+    return sb.toString()
+  }
+
+  public fun describeChildren(): String {
+    val sb = StringBuilder()
+
+    sb.append("  Attached children: ")
+    val childCount = childCount
+    if (childCount == 0) {
+      sb.append("    (none)\n")
+    } else {
+      for (i in 0 until childCount) {
+        try {
+          val child = getChildAt(i)
+          if (child == null) {
+            sb.append("    [$i] NULL CHILD!\n")
+          } else {
+            val childNativeId = child.getTag(R.id.view_tag_native_id)
+            val childTestId = child.getTag(R.id.react_test_id)
+            sb.append("    [$i] ")
+              .append(child::class.java.simpleName)
+              .append(" id=").append(child.id)
+            if (childNativeId != null) sb.append(" nativeID=").append(childNativeId)
+            if (childTestId != null) sb.append(" testID=").append(childTestId)
+            sb.append(" parent=").append(if (child.parent != null) "attached" else "DETACHED")
+            sb.append('\n')
+          }
+        } catch (e: Exception) {
+          sb.append("    [$i] ERROR: ").append(e.message).append('\n')
+        }
+      }
+    }
+
+    try {
+      // If removeClippedSubviews is enabled, show clipped children too
+      if (removeClippedSubviews && allChildren != null && allChildrenCount > childCount) {
+        sb.append("  Clipped children:\n")
+        for (i in 0 until allChildrenCount) {
+          val child = allChildren!![i]
+          if (child != null && child.parent == null) {
+            val childNativeId = child.getTag(R.id.view_tag_native_id)
+            sb.append("    [$i] ")
+              .append(child::class.java.simpleName)
+              .append(" id=").append(child.id)
+            if (childNativeId != null) sb.append(" nativeID=").append(childNativeId)
+            sb.append(" (CLIPPED)\n")
+          }
+        }
+      }
+    } catch (e: Exception) {
+      sb.append("  Error describing clipped children: ").append(e.message).append('\n')
+    }
+
+    return sb.toString()
+  }
+  //#endregion
 
   private companion object {
     private const val ARRAY_CAPACITY_INCREMENT = 12

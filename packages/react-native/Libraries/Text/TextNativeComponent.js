@@ -17,6 +17,7 @@ import {enablePreparedTextLayout} from '../../src/private/featureflags/ReactNati
 import {createViewConfig} from '../NativeComponent/ViewConfig';
 import UIManager from '../ReactNative/UIManager';
 import createReactNativeComponentClass from '../Renderer/shims/createReactNativeComponentClass';
+import processColor from '../StyleSheet/processColor';
 
 export type NativeTextProps = Readonly<{
   ...TextProps,
@@ -28,6 +29,16 @@ export type NativeTextProps = Readonly<{
   // that have pressable events attached to them.
   isPressable?: ?boolean,
 }>;
+
+// Discord: unlike `style.textStrokeColor`, a top-level `textStrokeColor` gets
+// no processColor from the style attributes, so a color string reached native
+// as is, and native couldn't parse it. Callers that pass it already processed
+// (an int) keep working: processColor would misread an int that was already
+// processed, so only process strings.
+const textStrokeColorAttribute = {
+  process: (color: unknown): unknown =>
+    typeof color === 'string' ? processColor(color) : color,
+};
 
 const textViewConfig = {
   validAttributes: {
@@ -50,6 +61,12 @@ const textViewConfig = {
     lineBreak: true,
     wordBreak: true,
     lineBreakStrategyIOS: true,
+    gradientColors: true,
+    gradientAngle: true,
+    gradientLength: true,
+    gradientMode: true,
+    textStrokeWidth: true,
+    textStrokeColor: textStrokeColorAttribute,
   },
   directEventTypes: {
     topTextLayout: {
@@ -64,6 +81,12 @@ const virtualTextViewConfig = {
     isHighlighted: true,
     isPressable: true,
     maxFontSizeMultiplier: true,
+    gradientColors: true,
+    gradientAngle: true,
+    gradientLength: true,
+    gradientMode: true,
+    textStrokeWidth: true,
+    textStrokeColor: textStrokeColorAttribute,
   },
   uiViewClassName: 'RCTVirtualText',
 } as const;

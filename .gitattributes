@@ -1,1 +1,32 @@
 *.js.flow linguist-language=JavaScript
+
+# Discord: generated files, collapsed in GitHub diffs. Regenerate them, don't edit by hand.
+# TypeScript types and the API snapshot: `yarn build-types`.
+packages/react-native/types_generated/** linguist-generated=true
+packages/react-native/ReactNativeApi.d.ts linguist-generated=true
+# Feature flags: `yarn featureflags --update` (source: scripts/featureflags/ReactNativeFeatureFlags.config.js).
+packages/react-native/ReactAndroid/src/main/java/com/facebook/react/internal/featureflags/ReactNativeFeatureFlags.kt linguist-generated=true
+packages/react-native/ReactAndroid/src/main/java/com/facebook/react/internal/featureflags/ReactNativeFeatureFlagsCxxAccessor.kt linguist-generated=true
+packages/react-native/ReactAndroid/src/main/java/com/facebook/react/internal/featureflags/ReactNativeFeatureFlagsCxxInterop.kt linguist-generated=true
+packages/react-native/ReactAndroid/src/main/java/com/facebook/react/internal/featureflags/ReactNativeFeatureFlagsDefaults.kt linguist-generated=true
+packages/react-native/ReactAndroid/src/main/java/com/facebook/react/internal/featureflags/ReactNativeFeatureFlagsLocalAccessor.kt linguist-generated=true
+packages/react-native/ReactAndroid/src/main/java/com/facebook/react/internal/featureflags/ReactNativeFeatureFlagsOverrides_RNOSS_Canary_Android.kt linguist-generated=true
+packages/react-native/ReactAndroid/src/main/java/com/facebook/react/internal/featureflags/ReactNativeFeatureFlagsOverrides_RNOSS_Experimental_Android.kt linguist-generated=true
+packages/react-native/ReactAndroid/src/main/java/com/facebook/react/internal/featureflags/ReactNativeFeatureFlagsProvider.kt linguist-generated=true
+packages/react-native/ReactAndroid/src/main/jni/react/featureflags/JReactNativeFeatureFlagsCxxInterop.cpp linguist-generated=true
+packages/react-native/ReactAndroid/src/main/jni/react/featureflags/JReactNativeFeatureFlagsCxxInterop.h linguist-generated=true
+packages/react-native/ReactCommon/react/featureflags/ReactNativeFeatureFlags.cpp linguist-generated=true
+packages/react-native/ReactCommon/react/featureflags/ReactNativeFeatureFlags.h linguist-generated=true
+packages/react-native/ReactCommon/react/featureflags/ReactNativeFeatureFlagsAccessor.cpp linguist-generated=true
+packages/react-native/ReactCommon/react/featureflags/ReactNativeFeatureFlagsAccessor.h linguist-generated=true
+packages/react-native/ReactCommon/react/featureflags/ReactNativeFeatureFlagsDefaults.h linguist-generated=true
+packages/react-native/ReactCommon/react/featureflags/ReactNativeFeatureFlagsDynamicProvider.h linguist-generated=true
+packages/react-native/ReactCommon/react/featureflags/ReactNativeFeatureFlagsOverridesOSSCanary.h linguist-generated=true
+packages/react-native/ReactCommon/react/featureflags/ReactNativeFeatureFlagsOverridesOSSExperimental.h linguist-generated=true
+packages/react-native/ReactCommon/react/featureflags/ReactNativeFeatureFlagsProvider.h linguist-generated=true
+packages/react-native/ReactCommon/react/featureflags/ReactNativePublicFeatureFlags.cpp linguist-generated=true
+packages/react-native/ReactCommon/react/featureflags/ReactNativePublicFeatureFlags.h linguist-generated=true
+packages/react-native/ReactCommon/react/nativemodule/featureflags/NativeReactNativeFeatureFlags.cpp linguist-generated=true
+packages/react-native/ReactCommon/react/nativemodule/featureflags/NativeReactNativeFeatureFlags.h linguist-generated=true
+packages/react-native/src/private/featureflags/ReactNativeFeatureFlags.js linguist-generated=true
+packages/react-native/src/private/featureflags/specs/NativeReactNativeFeatureFlags.js linguist-generated=true

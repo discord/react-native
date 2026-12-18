@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<7ab782a8fdd8d14812708959ed8eb11f>>
+ * @generated SignedSource<<06ac4d65a124c68e61e2bc7ed5b734ed>>
  */
 
 /**
@@ -38,6 +38,14 @@ class ReactNativeFeatureFlagsOverridesOSSExperimental : public ReactNativeFeatur
   }
 
   bool enableFlexboxAutoMinSizeInStrictMode() override {
+    return true;
+  }
+
+  bool enableIOSExperimentalAutoFocusImplementation() override {
+    return true;
+  }
+
+  bool enableSchedulerDelegateInvalidation() override {
     return true;
   }
 

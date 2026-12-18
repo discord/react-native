@@ -17,14 +17,17 @@
 #include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/jni/ReadableNativeArray.h>
 #include <react/jni/ReadableNativeMap.h>
+#include <react/jni/JCallback.h>
 #include <react/renderer/components/scrollview/ScrollViewProps.h>
 #include <react/renderer/core/DynamicPropsUtilities.h>
 #include <react/renderer/core/conversions.h>
+#include <react/renderer/mounting/MountingCoordinator.h>
 #include <react/renderer/mounting/MountingTransaction.h>
 #include <react/renderer/mounting/ShadowView.h>
 #include <react/renderer/mounting/ShadowViewMutation.h>
 
 #include <fbjni/fbjni.h>
+#include <fbjni/NativeRunnable.h>
 #include <glog/logging.h>
 
 #include <algorithm>
@@ -1078,6 +1081,31 @@ void FabricMountingManager::executeMount(
   env->DeleteLocalRef(ints);
 }
 
+// For pull rendering model
+void FabricMountingManager::scheduleMountRunnable(
+    SurfaceId surfaceId,
+    std::function<void()>&& f) {
+  static auto scheduleOnMainThread =
+      JFabricUIManager::javaClassStatic()
+          ->getMethod<void(jint, jni::JRunnable::javaobject)>(
+              "scheduleMountRunnable");
+  auto runnable = jni::JNativeRunnable::newObjectCxxArgs(std::move(f));
+  scheduleOnMainThread(javaUIManager_, surfaceId, runnable.get());
+}
+
+// For pull rendering model
+void FabricMountingManager::scheduleMount(
+    const std::shared_ptr<const MountingCoordinator>& mountingCoordinator) {
+  scheduleMountRunnable(
+      mountingCoordinator->getSurfaceId(), [this, mountingCoordinator] {
+        auto transaction = mountingCoordinator->pullTransaction();
+        if (!transaction.has_value()) {
+          return;
+        }
+        executeMount(*transaction);
+      });
+}
+
 void FabricMountingManager::drainPreallocateViewsQueue() {
   std::vector<QueuedView> queuedViews;
   std::vector<ShadowView> shadowViews;
@@ -1379,6 +1407,18 @@ void FabricMountingManager::scheduleReactRevisionMerge(SurfaceId surfaceId) {
       JFabricUIManager::javaClassStatic()->getMethod<void(int32_t)>(
           "scheduleReactRevisionMerge");
   scheduleReactRevisionMerge(javaUIManager_, surfaceId);
+}
+
+void FabricMountingManager::measureAsyncOnUI(
+    const ShadowView& shadowView,
+    const std::function<void(folly::dynamic)>& callback) {
+  static auto measureJNI =
+      JFabricUIManager::javaClassStatic()->getMethod<void(jint, jint, jni::alias_ref<JCallback>)>(
+          "measureAsyncOnUI");
+
+  auto javaCallback = JCxxCallbackImpl::newObjectCxxArgs(callback);
+
+  measureJNI(javaUIManager_, shadowView.surfaceId, shadowView.tag, javaCallback);
 }
 
 } // namespace facebook::react

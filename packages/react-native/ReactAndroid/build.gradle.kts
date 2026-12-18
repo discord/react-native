@@ -17,8 +17,8 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 plugins {
   id("maven-publish")
   id("com.facebook.react")
-  alias(libs.plugins.android.library)
-  alias(libs.plugins.download)
+  id(libs.plugins.android.library.get().pluginId)
+  id(libs.plugins.download.get().pluginId)
 }
 
 version = project.findProperty("VERSION_NAME")?.toString()!!
@@ -104,6 +104,8 @@ val preparePrefab by
                       Pair("src/main/jni/react/uimanager", "react/uimanager/"),
                       // glog
                       Pair(File(buildDir, "third-party-ndk/glog/exported/").absolutePath, ""),
+                      // fbgloginit (exports fb/glog_init.h)
+                      Pair("src/main/jni/first-party/fbgloginit", ""),
                       // jsiinpsector
                       Pair("../ReactCommon/jsinspector-modern/", "jsinspector-modern/"),
                       // jsitooling
@@ -340,10 +342,42 @@ val downloadBoost by
       dest(downloadBoostDest)
     }
 
+// Gradle 9's tarTree (Apache Commons Compress) cannot expand Boost's GNU-tar archive
+// ("compressed in an unexpected way") even though the downloaded gzip is valid and fully
+// decompresses. Every other (smaller, GitHub-sourced) gzip dep extracts fine; only Boost trips the
+// stricter tar reader. System tar handles it, so extract explicitly and feed prepareBoost the
+// extracted directory tree instead of tarTree(archive). Only the boost/ headers subtree is consumed
+// by prepareBoost (everything else comes from boostThirdPartyJniPath), so extract just that.
+//
+// Gradle 9 cannot snapshot the extracted tree (it refuses to fingerprint it and aborts with
+// "Accessing unreadable inputs or outputs"), so extractBoost and the boost branch of prepareBoost
+// are marked untracked; explicit dependsOn wiring preserves task ordering.
+val boostExtractDir = File(downloadsDir, "boost_${BOOST_VERSION}_extracted")
+val extractBoost by
+    tasks.registering(Exec::class) {
+      dependsOn(downloadBoost)
+      doNotTrackState("Boost is extracted with system tar; Gradle cannot snapshot the extracted tree")
+      doFirst {
+        boostExtractDir.deleteRecursively()
+        boostExtractDir.mkdirs()
+      }
+      commandLine(
+          "tar",
+          "-xzf",
+          downloadBoostDest.absolutePath,
+          "-C",
+          boostExtractDir.absolutePath,
+          "boost_${BOOST_VERSION}/boost",
+      )
+    }
+
 val prepareBoost by
     tasks.registering(PrepareBoostTask::class) {
-      dependsOn(if (boostPathOverride != null) emptyList() else listOf(downloadBoost))
-      boostPath.setFrom(if (boostPathOverride != null) boostPath else tarTree(downloadBoostDest))
+      dependsOn(if (boostPathOverride != null) emptyList() else listOf(extractBoost))
+      if (boostPathOverride == null) {
+        doNotTrackState("Boost input tree is produced by system tar; Gradle cannot snapshot it")
+      }
+      boostPath.setFrom(if (boostPathOverride != null) boostPath else fileTree(boostExtractDir))
       boostThirdPartyJniPath.set(project.file("src/main/jni/third-party/boost"))
       boostVersion.set(BOOST_VERSION)
       outputDir.set(File(thirdPartyNdkDir, "boost"))
@@ -544,6 +578,65 @@ fun enableWarningsAsErrors(): Boolean {
   return value?.toString()?.toBoolean() ?: false
 }
 
+val packageReactNdkLibsForBuck by
+    tasks.registering(Copy::class) {
+      dependsOn("mergeDebugNativeLibs")
+      // Shared libraries (.so) are copied from the merged_native_libs folder instead
+      from("$buildDir/intermediates/merged_native_libs/debug/out/lib/")
+      exclude("**/libjsc.so")
+      exclude("**/libhermes.so")
+      into("src/main/jni/prebuilt/lib")
+    }
+
+// Derivative of the packageReactNdkDebugLibsForBuck task, appends "debug" to the "into" dir
+val packageReactNdkDebugLibsForDiscord by
+    tasks.registering(Copy::class) {
+      dependsOn("mergeDebugNativeLibs")
+      // Shared libraries (.so) are copied from the merged_native_libs folder instead
+      from("$buildDir/intermediates/merged_native_libs/debug/out/lib/")
+      exclude("**/libjsc.so")
+      exclude("**/libhermes.so")
+      into("src/main/jni/prebuilt/lib/debug")
+    }
+
+// Derivative of the packageReactNdkReleaseLibsForBuck task, appends "release" to the "into" dir
+val packageReactNdkReleaseLibsForDiscord by
+    tasks.registering(Copy::class) {
+        dependsOn("mergeReleaseNativeLibs")
+        // Shared libraries (.so) are copied from the merged_native_libs folder instead
+        from("$buildDir/intermediates/merged_native_libs/release/out/lib/")
+        exclude("**/libjsc.so")
+        exclude("**/libhermes.so")
+        into("src/main/jni/prebuilt/lib/release")
+    }
+
+val createReactNdkLibraryZipArchiveForDiscord by
+    tasks.registering(Zip::class) {
+        // This dependsOn tasks gets all our *.so files into the src/main/jni/prebuilt/lib directory
+        dependsOn("packageReactNdkDebugLibsForDiscord")
+        dependsOn("packageReactNdkReleaseLibsForDiscord")
+
+        // A searchable self-documenting name for the build process, but its final packaged name will end up being react-native-{version}.zip
+        archiveFileName.set("ReactNativeLibrariesForDiscord.zip")
+        from(layout.projectDirectory.dir("src/main/jni/prebuilt")) {
+            // Get all *.so files in the prebuilt directory
+            include("**/*.so")
+            val fileCopyAction = object: Action<FileCopyDetails> {
+                override fun execute(fcd: FileCopyDetails) {
+                    // Trim down each file's directory to just include the "lib/{debug/release}/{architecture}" part
+                    val relativeFileName = RelativePath(true, *fcd.relativePath.segments.takeLast(4).toTypedArray())
+                    fcd.relativePath = relativeFileName
+                }
+            }
+            eachFile(fileCopyAction)
+            // Removes empty dirs resulting from the eachFile directory remapping above
+            includeEmptyDirs = false
+        }
+
+        // Place this .zip right into our ReactAndroid directory
+        destinationDirectory.set(layout.projectDirectory)
+    }
+
 repositories {
   // Normally RNGP will set repositories for all modules,
   // but when consumed from source, we need to re-declare
@@ -570,8 +663,8 @@ android {
   }
 
   compileOptions {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
   }
 
   kotlin {
@@ -731,6 +824,7 @@ tasks.withType<KotlinCompile>().configureEach {
 }
 
 dependencies {
+  implementation("com.tencent:mmkv-static:1.3.14")
   api(libs.androidx.activity)
   api(libs.androidx.appcompat)
   api(libs.androidx.appcompat.resources)
@@ -795,7 +889,7 @@ if (rootProject.name == "react-native-build-from-source") {
 }
 
 kotlin {
-  jvmToolchain(17)
+  jvmToolchain(21)
   explicitApi()
 }
 
@@ -809,5 +903,9 @@ apply(from = "./publish.gradle")
 // Please note that the original coordinates, `react-native`, have been voided
 // as they caused https://github.com/facebook/react-native/issues/35210
 publishing {
-  publications { getByName("release", MavenPublication::class) { artifactId = "react-android" } }
+  publications {
+    getByName("release", MavenPublication::class) {
+      artifactId = "react-android"
+    }
+  }
 }

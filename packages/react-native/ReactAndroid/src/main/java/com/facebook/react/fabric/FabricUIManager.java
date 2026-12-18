@@ -25,6 +25,7 @@ import android.os.SystemClock;
 import android.view.View;
 import android.view.accessibility.AccessibilityEvent;
 import androidx.annotation.AnyThread;
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.UiThread;
 import androidx.annotation.VisibleForTesting;
@@ -34,6 +35,7 @@ import com.facebook.infer.annotation.Assertions;
 import com.facebook.infer.annotation.Nullsafe;
 import com.facebook.infer.annotation.ThreadConfined;
 import com.facebook.proguard.annotations.DoNotStripAny;
+import com.facebook.react.bridge.Callback;
 import com.facebook.react.bridge.ColorPropConverter;
 import com.facebook.react.bridge.GuardedRunnable;
 import com.facebook.react.bridge.LifecycleEventListener;
@@ -68,6 +70,7 @@ import com.facebook.react.fabric.mounting.mountitems.MountItem;
 import com.facebook.react.fabric.mounting.mountitems.MountItemFactory;
 import com.facebook.react.fabric.mounting.mountitems.PrefetchResourcesMountItem;
 import com.facebook.react.fabric.mounting.mountitems.SynchronousMountItem;
+import com.facebook.react.internal.QueueCompat;
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags;
 import com.facebook.react.internal.featureflags.ReactNativeNewArchitectureFeatureFlags;
 import com.facebook.react.internal.interop.InteropEventEmitter;
@@ -105,7 +108,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
-import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -201,11 +204,17 @@ public class FabricUIManager
   private final Set<SynchronousEvent> mSynchronousEvents = new HashSet<>();
 
   /**
+   * Pull model (usePullModelOnAndroid): the pending mount of each surface, by surface id. A mount
+   * pulls the surface's latest revision, so it replaces an earlier pending mount of the same
+   * surface, but not the pending mounts of other surfaces.
+   */
+  private final Map<Integer, Runnable> mScheduledMountRunnables = new ConcurrentHashMap<>();
+
+  /**
    * Queue of surface IDs that need their React revision merged. Drained during doFrame so that
    * synchronous events dispatched by the merge are processed in the same frame.
    */
-  private final ConcurrentLinkedQueue<Integer> mPendingReactRevisionMerges =
-      new ConcurrentLinkedQueue<>();
+  private final Queue<Integer> mPendingReactRevisionMerges = QueueCompat.create();
 
   /**
    * This is used to keep track of whether or not the FabricUIManager has been destroyed. Once the
@@ -442,6 +451,17 @@ public class FabricUIManager
     mEventDispatcher.dispatchAllEvents();
   }
 
+  @SuppressLint("NotInvokedPrivateMethod")
+  @SuppressWarnings("unused")
+  @AnyThread
+  @ThreadConfined(ANY)
+  private void scheduleMountRunnable(int surfaceId, Runnable runnable) {
+    mScheduledMountRunnables.put(surfaceId, runnable);
+    // 0.89: with disableIdleMountItemFrameCallbackRearmAndroid the DISPATCH_UI callback may be
+    // idle; re-arm it so the pulled transaction runs on the next frame (no-op if already armed).
+    mDispatchUIFrameCallback.schedule();
+  }
+
   /**
    * @deprecated Use {@code ReactSurface.stop()} instead.
    */
@@ -529,6 +549,14 @@ public class FabricUIManager
     SurfaceMountingManager surfaceMountingManager = mMountingManager.getSurfaceManager(surfaceId);
     if (surfaceMountingManager != null) {
       surfaceMountingManager.sweepActiveTouchForTag(reactTag);
+    }
+  }
+
+  @Override
+  public void markViewAsInTransition(int surfaceId, int reactTag, boolean isTransitioning) {
+    SurfaceMountingManager surfaceMountingManager = mMountingManager.getSurfaceManager(surfaceId);
+    if (surfaceMountingManager != null) {
+      surfaceMountingManager.markViewInTransition(reactTag, isTransitioning);
     }
   }
 
@@ -1169,8 +1197,6 @@ public class FabricUIManager
 
   @Override
   public @Nullable View resolveView(int reactTag) {
-    UiThreadUtil.assertOnUiThread();
-
     SurfaceMountingManager surfaceManager = mMountingManager.getSurfaceManagerForView(reactTag);
     if (surfaceManager == null || surfaceManager.isStopped()) {
       return null;
@@ -1483,6 +1509,44 @@ public class FabricUIManager
         });
   }
 
+  public void measureAsyncOnUI(int surfaceId, int reactTag, final Callback callback) {
+    mMountItemDispatcher.addMountItem(
+      new MountItem() {
+        @Override
+        public void execute(@NonNull MountingManager mountingManager) {
+          int[] mMeasureBuffer = new int[4];
+          boolean result = mountingManager.measureAsyncOnUI(
+            surfaceId,
+            reactTag,
+            mMeasureBuffer
+          );
+
+          if (!result) {
+            // TODO: add error handling callback
+            return;
+          }
+
+          double x = PixelUtil.toDIPFromPixel(mMeasureBuffer[0]);
+          double y = PixelUtil.toDIPFromPixel(mMeasureBuffer[1]);
+          double width = PixelUtil.toDIPFromPixel(mMeasureBuffer[2]);
+          double height = PixelUtil.toDIPFromPixel(mMeasureBuffer[3]);
+
+          callback.invoke(0, 0, width, height, x, y);
+        }
+
+        @Override
+        public int getSurfaceId() {
+          return surfaceId;
+        }
+
+        @NonNull
+        @Override
+        public String toString() {
+          return "MEASURE_VIEW";
+        }
+      });
+  }
+
   @Override
   public void profileNextBatch() {
     // TODO T31905686: Remove this method and add support for multi-threading performance counters
@@ -1728,13 +1792,35 @@ public class FabricUIManager
       }
 
       try {
-        // First, execute as many pre mount items as we can within frameTimeNanos time.
-        // If not all pre mount items were executed, following may happen:
-        //   1. In case there are view commands or mount items in MountItemDispatcher: execute
-        //   remaining pre mount items.
-        //   2. In case there are no view commands or mount items, wait until next frame.
         mMountItemDispatcher.dispatchPreMountItems(frameTimeNanos);
-        mMountItemDispatcher.tryDispatchMountItems();
+
+        // When using the pull model, the FabricMountingManager sets a runnable for each surface
+        // that commits, which will call pullTransaction + executeMount.
+        // This way we calculate the transaction only on the UI thread when we are ready to mount.
+        // This requires props 2.0 to be enabled to we can go from A -> C (without having to go through B,
+        // which might be skipped in this architecture)
+        boolean didRunScheduledMount = false;
+        if (ReactNativeFeatureFlags.usePullModelOnAndroid()
+            && !mScheduledMountRunnables.isEmpty()) {
+          // Run the pending mount of every surface that has one. A mount scheduled while this
+          // loop runs (a commit from the UI thread) runs in this loop if its surface's turn is
+          // still to come, else on the next frame, which scheduleMountRunnable arms.
+          for (Integer surfaceId : new ArrayList<>(mScheduledMountRunnables.keySet())) {
+            Runnable runnable = mScheduledMountRunnables.remove(surfaceId);
+            if (runnable != null) {
+              didRunScheduledMount = true;
+              runnable.run();
+            }
+          }
+        }
+
+        if (!didRunScheduledMount) {
+          // This is either the:
+          // - default case when not using the pull model, or
+          // - the second case. There are no mounting transaction to pull, BUT, there
+          //   might be other mount items queued (like commands).
+          mMountItemDispatcher.tryDispatchMountItems();
+        }
       } catch (Exception ex) {
         FLog.e(TAG, "Exception thrown when executing UIFrameGuarded", ex);
         mIsMountingEnabled = false;

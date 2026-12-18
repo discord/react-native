@@ -100,6 +100,11 @@ public constructor(
 
   public override fun getName(): String = REACT_CLASS
 
+  @ReactProp(name = "useSmallCache")
+  public fun setUseSmallCache(view: ReactImageView, useSmallCache: Boolean) {
+    view.setUseSmallCache(useSmallCache)
+  }
+
   @ReactProp(name = "accessible")
   public fun setAccessible(view: ReactImageView, accessible: Boolean) {
     view.isFocusable = accessible
@@ -145,6 +150,11 @@ public constructor(
   )
   public fun setDefaultSource(view: ReactImageView, source: String?) {
     view.setDefaultSource(source)
+  }
+
+  /** Discord: full source-map overload, used by the app's FastImageViewManager placeholder. */
+  public fun setDefaultSource(view: ReactImageView, source: ReadableMap?) {
+    view.setDefaultSource(source?.getString("uri"))
   }
 
   // In JS this is Image.props.loadingIndicatorSource.uri

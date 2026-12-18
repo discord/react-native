@@ -18,7 +18,14 @@
 #endif // RCT_REMOVE_LEGACY_COMPONENT_INTEROP
 #include <react/renderer/core/PropsParserContext.h>
 #include <react/renderer/core/ShadowNodeFragment.h>
+#include <future>
 #include <utility>
+#include <thread>
+
+#ifdef __ANDROID__
+#include <fbjni/fbjni.h>
+#endif
+
 
 namespace facebook::react {
 
@@ -29,6 +36,56 @@ ComponentDescriptorRegistry::ComponentDescriptorRegistry(
     : parameters_(std::move(parameters)),
       providerRegistry_(providerRegistry),
       contextContainer_(std::move(contextContainer)) {}
+
+void ComponentDescriptorRegistry::addMultipleAsync(
+    std::vector<ComponentDescriptorProvider> providers) const {
+  // Copy everything we need before the thread starts
+  auto parametersCopy = parameters_;
+  auto contextContainerCopy = contextContainer_;
+
+  // Keep the registry alive until the detached registration thread finishes.
+  auto self = shared_from_this();
+
+  // A lookup that misses waits for this registration before it falls back
+  // (see `at`).
+  auto registration = std::make_shared<std::promise<void>>();
+  {
+    std::unique_lock lock(mutex_);
+    pendingAsyncRegistration_ = registration->get_future().share();
+  }
+
+  std::thread([self,
+               registration,
+               providers = std::move(providers),
+               parametersCopy,
+               contextContainerCopy]() {
+    // Ensure this C++ thread is attached to the JVM before touching JNI
+    #ifdef __ANDROID__
+      facebook::jni::Environment::ensureCurrentThreadIsAttached();
+    #endif
+
+    std::unique_lock lock(self->mutex_);
+
+    for (const auto& provider : providers) {
+      auto componentDescriptor = provider.constructor(
+          {.eventDispatcher = parametersCopy.eventDispatcher,
+           .contextContainer = contextContainerCopy,
+           .flavor = provider.flavor});
+
+      react_native_assert(componentDescriptor->getComponentHandle() == provider.handle);
+      react_native_assert(componentDescriptor->getComponentName() == provider.name);
+
+      auto sharedComponentDescriptor =
+          std::shared_ptr<const ComponentDescriptor>(std::move(componentDescriptor));
+
+      self->_registryByHandle[provider.handle] = sharedComponentDescriptor;
+      self->_registryByName[provider.name] = sharedComponentDescriptor;
+    }
+
+    self->pendingAsyncRegistration_ = {};
+    registration->set_value();
+  }).detach();
+}
 
 void ComponentDescriptorRegistry::add(
     const ComponentDescriptorProvider& componentDescriptorProvider) const {
@@ -68,6 +125,18 @@ const ComponentDescriptor& ComponentDescriptorRegistry::at(
   auto unifiedComponentName = componentNameByReactViewName(componentName);
 
   auto it = _registryByName.find(unifiedComponentName);
+  if (it == _registryByName.end() && pendingAsyncRegistration_.valid()) {
+    // `addMultipleAsync` may not have registered this component yet. Wait for
+    // it rather than fall back to an interop or fallback descriptor, which the
+    // nodes created with it would keep, and which could also replace the real
+    // descriptor that the registration adds meanwhile.
+    auto pendingAsyncRegistration = pendingAsyncRegistration_;
+    lock.unlock();
+    pendingAsyncRegistration.wait();
+    lock.lock();
+    it = _registryByName.find(unifiedComponentName);
+  }
+
   if (it == _registryByName.end()) {
     lock.unlock();
     providerRegistry_.request(unifiedComponentName.c_str());
@@ -88,12 +157,15 @@ const ComponentDescriptor& ComponentDescriptorRegistry::at(
   if (it == _registryByName.end()) {
 #ifndef RCT_REMOVE_LEGACY_COMPONENT_INTEROP
     if (ReactNativeFeatureFlags::useFabricInterop()) {
+      lock.unlock();
       // When interop is enabled, if the component is not found we rely on
       // UnstableLegacyViewManagerAutomaticComponentDescriptor to support legacy
       // components in new architecture.
       auto componentDescriptor = std::make_shared<
           const UnstableLegacyViewManagerAutomaticComponentDescriptor>(
           parameters_, unifiedComponentName);
+
+      std::unique_lock writeLock(mutex_);
       registerComponentDescriptor(componentDescriptor);
       return *_registryByName.find(unifiedComponentName)->second;
     } else {
@@ -149,6 +221,7 @@ bool ComponentDescriptorRegistry::hasComponentDescriptorAt(
 
 void ComponentDescriptorRegistry::setFallbackComponentDescriptor(
     const SharedComponentDescriptor& descriptor) {
+  std::unique_lock lock(mutex_);
   _fallbackComponentDescriptor = descriptor;
   registerComponentDescriptor(descriptor);
 }

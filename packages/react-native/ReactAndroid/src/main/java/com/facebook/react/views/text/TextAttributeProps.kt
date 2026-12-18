@@ -17,6 +17,7 @@ import android.view.Gravity
 import com.facebook.common.logging.FLog
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
+import com.facebook.react.bridge.ReadableType
 import com.facebook.react.common.ReactConstants
 import com.facebook.react.common.mapbuffer.MapBuffer
 import com.facebook.react.uimanager.PixelUtil.toPixelFromDIP
@@ -222,6 +223,47 @@ public class TextAttributeProps private constructor() {
       // }
     }
 
+  public var gradientColors: IntArray? = null
+    private set
+
+  public var gradientAngle: Float = Float.NaN
+    private set
+
+  public var gradientLength: Float = Float.NaN
+    private set
+
+  public var gradientMode: String? = null
+    private set
+
+  private fun setGradientColors(gradientColors: ReadableArray?) {
+    if (gradientColors == null) return
+
+    val colors = ArrayList<Int>()
+    for (i in 0 until gradientColors.size()) {
+      if (!gradientColors.isNull(i) && gradientColors.getType(i) == ReadableType.Number) {
+        colors.add(gradientColors.getInt(i))
+      }
+    }
+    setGradientColorsFromList(colors)
+  }
+
+  private fun setGradientColors(gradientColors: MapBuffer?) {
+    if (gradientColors == null) return
+
+    val colors = ArrayList<Int>()
+    val iterator = gradientColors.iterator()
+    while (iterator.hasNext()) {
+      colors.add(iterator.next().intValue)
+    }
+    setGradientColorsFromList(colors)
+  }
+
+  private fun setGradientColorsFromList(colors: ArrayList<Int>) {
+    if (colors.size >= 2) {
+      gradientColors = colors.toIntArray()
+    }
+  }
+
   private fun setFontVariant(fontVariant: ReadableArray?) {
     fontFeatureSettings = parseFontVariant(fontVariant)
   }
@@ -340,6 +382,22 @@ public class TextAttributeProps private constructor() {
       }
     }
 
+  public var textStrokeWidth: Float = Float.NaN
+    private set(value) {
+      field = toPixelFromDIP(value)
+    }
+
+  public var isTextStrokeColorSet: Boolean = false
+    private set
+
+  public var textStrokeColor: Int = 0
+    private set(value) {
+      if (value != field) {
+        field = value
+        isTextStrokeColorSet = true
+      }
+    }
+
   private fun setTextTransform(textTransform: String?) {
     this.textTransform =
         when (textTransform) {
@@ -407,6 +465,15 @@ public class TextAttributeProps private constructor() {
     private const val TE_KEY_NAME: Int = 0
     private const val TE_KEY_PROPS: Int = 1
 
+    // Discord text attributes (100+ range, mirrors conversions.h)
+    public const val TA_KEY_GRADIENT_COLORS: Int = 100
+    public const val TA_KEY_TEXT_STROKE_WIDTH: Int = 101
+    public const val TA_KEY_TEXT_STROKE_COLOR: Int = 102
+    public const val TA_KEY_GRADIENT_ANGLE: Int = 103
+    public const val TA_KEY_GRADIENT_WIDTH: Int = 104 // Unused
+    public const val TA_KEY_GRADIENT_MODE: Int = 105
+    public const val TA_KEY_GRADIENT_LENGTH: Int = 106
+
     public const val UNSET: Int = -1
 
     private const val PROP_SHADOW_OFFSET = "textShadowOffset"
@@ -456,6 +523,8 @@ public class TextAttributeProps private constructor() {
           TA_KEY_TEXT_SHADOW_COLOR -> result.textShadowColor = entry.intValue
           TA_KEY_TEXT_SHADOW_OFFSET_DX -> result.textShadowOffsetDx = entry.doubleValue.toFloat()
           TA_KEY_TEXT_SHADOW_OFFSET_DY -> result.textShadowOffsetDy = entry.doubleValue.toFloat()
+          TA_KEY_TEXT_STROKE_WIDTH -> result.textStrokeWidth = entry.doubleValue.toFloat()
+          TA_KEY_TEXT_STROKE_COLOR -> result.textStrokeColor = entry.intValue
           TA_KEY_IS_HIGHLIGHTED -> {}
           TA_KEY_LAYOUT_DIRECTION -> result.setLayoutDirection(entry.stringValue)
           TA_KEY_ACCESSIBILITY_ROLE -> result.setAccessibilityRole(entry.stringValue)
@@ -479,6 +548,10 @@ public class TextAttributeProps private constructor() {
             }
             result.textEffects = list
           }
+          TA_KEY_GRADIENT_COLORS -> result.setGradientColors(entry.mapBufferValue)
+          TA_KEY_GRADIENT_ANGLE -> result.gradientAngle = entry.doubleValue.toFloat()
+          TA_KEY_GRADIENT_LENGTH -> result.gradientLength = entry.doubleValue.toFloat()
+          TA_KEY_GRADIENT_MODE -> result.gradientMode = entry.stringValue
         }
       }
 
@@ -527,6 +600,14 @@ public class TextAttributeProps private constructor() {
       result.setLayoutDirection(getStringProp(props, ViewProps.LAYOUT_DIRECTION))
       result.setAccessibilityRole(getStringProp(props, ViewProps.ACCESSIBILITY_ROLE))
       result.setRole(getStringProp(props, ViewProps.ROLE))
+      result.setGradientColors(getArrayProp(props, "gradientColors"))
+      result.gradientAngle = getFloatProp(props, "gradientAngle", Float.NaN)
+      result.gradientLength = getFloatProp(props, "gradientLength", Float.NaN)
+      result.gradientMode = getStringProp(props, "gradientMode")
+      result.textStrokeWidth = getFloatProp(props, "textStrokeWidth", Float.NaN)
+      if (props.hasKey("textStrokeColor")) {
+        result.textStrokeColor = props.getInt("textStrokeColor", 0)
+      }
       return result
     }
 

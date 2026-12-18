@@ -37,6 +37,9 @@ const sizesDiffer = require('../Utilities/differ/sizesDiffer').default;
 const UIManager = require('./UIManager').default;
 const nullthrows = require('nullthrows');
 
+const uiManagerOptimization = global.RN$discordUiManagerOptimization ?? 0;
+const shouldLoadViewManagerConstantsOnDemand = uiManagerOptimization === 2;
+
 function getNativeComponentAttributes(
   uiViewClassName: string,
 ): ViewManagerConfig {
@@ -119,6 +122,18 @@ function attachDefaultEventTypes(
   // This is supported on UIManager platforms (ex: Android),
   // as lazy view managers are not implemented for all platforms.
   // See [UIManager] for details on constants and implementations.
+  if (
+    global.RN$Bridgeless === true &&
+    shouldLoadViewManagerConstantsOnDemand &&
+    UIManager.getDefaultEventTypes != null
+  ) {
+    // The narrow native API avoids materializing every view manager's constants
+    // just to determine which default event types should be attached.
+    // getNativeComponentAttributes returns this function's result, so this
+    // branch must return the config too, like the branches below.
+    return nullthrows(merge(viewConfig, UIManager.getDefaultEventTypes()));
+  }
+
   const constants = UIManager.getConstants();
   if (constants.ViewManagerNames || constants.LazyViewManagersEnabled) {
     // Lazy view managers enabled.

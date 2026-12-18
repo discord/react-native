@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<7f167900dc5ec7423d613d868ef1f2a5>>
+ * @generated SignedSource<<2de0b17098c5f3493aaa281bf83c5a40>>
  */
 
 /**
@@ -41,7 +41,7 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun disableImageViewPreallocationAndroid(): Boolean = false
 
-  override fun disableMountItemReorderingAndroid(): Boolean = false
+  override fun disableMountItemReorderingAndroid(): Boolean = true
 
   override fun disableSubviewClippingAndroid(): Boolean = false
 
@@ -49,9 +49,11 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun disableViewPreallocationAndroid(): Boolean = false
 
+  override fun discordUiManagerOptimization(): Double = 0.0
+
   override fun enableAccessibilityOrder(): Boolean = false
 
-  override fun enableAccumulatedUpdatesInRawPropsAndroid(): Boolean = false
+  override fun enableAccumulatedUpdatesInRawPropsAndroid(): Boolean = true
 
   override fun enableAndroidAutoOffscreenCompositingForElevation(): Boolean = false
 
@@ -79,11 +81,15 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun enableFabricLogs(): Boolean = false
 
+  override fun enableFixForParentTagDuringReparenting(): Boolean = true
+
   override fun enableFlexboxAutoMinSizeInStrictMode(): Boolean = false
 
   override fun enableFollowUpMountItemDispatchAndroid(): Boolean = false
 
   override fun enableIOSCompressedTextFrameAdjustment(): Boolean = false
+
+  override fun enableIOSExperimentalAutoFocusImplementation(): Boolean = false
 
   override fun enableIOSTextBaselineOffsetPerLine(): Boolean = false
 
@@ -91,7 +97,7 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun enableImagePrefetchingAndroid(): Boolean = false
 
-  override fun enableImageTransparentTintColor(): Boolean = false
+  override fun enableImageTransparentTintColor(): Boolean = true
 
   override fun enableImmediateUpdateModeForContentOffsetChanges(): Boolean = false
 
@@ -126,6 +132,8 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
   override fun enablePropsUpdateReconciliationAndroid(): Boolean = false
 
   override fun enableResizeObserverByDefault(): Boolean = false
+
+  override fun enableSchedulerDelegateInvalidation(): Boolean = true
 
   override fun enableSwiftUIBasedFilters(): Boolean = false
 
@@ -173,11 +181,13 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun preparedTextCacheSize(): Double = 1000.0
 
-  override fun preventShadowTreeCommitExhaustion(): Boolean = false
+  override fun preventShadowTreeCommitExhaustion(): Boolean = true
 
   override fun redBoxV2Android(): Boolean = false
 
   override fun redBoxV2IOS(): Boolean = false
+
+  override fun runtimeCrashUiThreadUtils(): Boolean = false
 
   override fun shouldPressibilityUseW3CPointerEventsForHover(): Boolean = false
 
@@ -203,9 +213,15 @@ public open class ReactNativeFeatureFlagsDefaults : ReactNativeFeatureFlagsProvi
 
   override fun useNestedScrollViewAndroid(): Boolean = false
 
+  override fun usePullModelOnAndroid(): Boolean = true
+
   override fun useSharedAnimatedBackend(): Boolean = false
 
+  override fun useSilenceErrorSMMViewNotFound(): Boolean = false
+
   override fun useTraitHiddenOnAndroid(): Boolean = false
+
+  override fun useTraitHiddenOnIOS(): Boolean = true
 
   override fun useTurboModuleInterop(): Boolean = false
 

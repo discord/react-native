@@ -15,9 +15,30 @@
 #include <react/renderer/element/Element.h>
 #include <react/renderer/element/testUtils.h>
 #include <react/renderer/mounting/Differentiator.h>
+#include <react/renderer/mounting/ShadowViewMutation.h>
 #include <react/renderer/mounting/stubs/stubs.h>
 
+#include <react/featureflags/ReactNativeFeatureFlags.h>
+#include <react/featureflags/ReactNativeFeatureFlagsDefaults.h>
+
 namespace facebook::react {
+
+namespace {
+
+class TestFlagsWithReparentingFix : public ReactNativeFeatureFlagsDefaults {
+ public:
+  explicit TestFlagsWithReparentingFix(bool enabled) : enabled_(enabled) {}
+
+  bool enableFixForParentTagDuringReparenting() override {
+    return enabled_;
+  }
+
+ private:
+  bool enabled_;
+};
+
+} // namespace
+
 // Exercises the unflatten-unflatten branch in
 // calculateShadowViewMutationsFlattener (Differentiator.cpp), where multiple
 // levels of nested views simultaneously transition from flattened to concrete.
@@ -81,6 +102,10 @@ class DifferentiatorUnflattenTest : public ::testing::Test {
         buildStubViewTreeWithoutUsingDifferentiator(*currentRootShadowNode_);
   }
 
+  void TearDown() override {
+    ReactNativeFeatureFlags::dangerouslyReset();
+  }
+
   void mutateViewShadowNodeProps_(
       const std::shared_ptr<ViewShadowNode>& node,
       std::function<void(ViewProps& props)> callback) {
@@ -108,6 +133,14 @@ class DifferentiatorUnflattenTest : public ::testing::Test {
     callback(currentStubViewTree_);
   }
 
+  ShadowViewMutation::List calculateMutations_() {
+    rootShadowNode_->layoutIfNeeded();
+    auto mutations =
+        calculateShadowViewMutations(*currentRootShadowNode_, *rootShadowNode_);
+    currentRootShadowNode_ = rootShadowNode_;
+    return mutations;
+  }
+
   void applyUnflattenSetup_() {
     mutateViewShadowNodeProps_(
         nodeD_, [](ViewProps& props) { props.backgroundColor = blackColor(); });
@@ -129,9 +162,41 @@ class DifferentiatorUnflattenTest : public ::testing::Test {
   }
 };
 
-// The UPDATE mutation for D correctly references Root's tag (1) as parentTag,
-// and StubViewTree::mutate() succeeds without assertion failure.
+// With enableFixForParentTagDuringReparenting off, the unflatten-unflatten
+// branch keeps its old behaviour: the UPDATE mutation for D (tag 5) carries an
+// intermediate node's tag instead of Root's tag (1), where D is currently
+// mounted.
+TEST_F(
+    DifferentiatorUnflattenTest,
+    withoutReparentingFix_updateMutationHasOldParentTag) {
+  ReactNativeFeatureFlags::dangerouslyForceOverride(
+      std::make_unique<TestFlagsWithReparentingFix>(false));
+
+  applyUnflattenSetup_();
+
+  auto mutations = calculateMutations_();
+
+  const ShadowViewMutation* updateForD = nullptr;
+  for (const auto& mutation : mutations) {
+    if (mutation.type == ShadowViewMutation::Update &&
+        mutation.newChildShadowView.tag == 5) {
+      updateForD = &mutation;
+      break;
+    }
+  }
+
+  ASSERT_NE(updateForD, nullptr) << "Expected an UPDATE mutation for tag 5 (D)";
+  EXPECT_NE(updateForD->parentTag, 1)
+      << "Without the fix, UPDATE for D should not carry Root's tag";
+}
+
+// With enableFixForParentTagDuringReparenting on (the default), the UPDATE
+// mutation for D correctly references Root's tag (1) as parentTag, and
+// StubViewTree::mutate() succeeds without assertion failure.
 TEST_F(DifferentiatorUnflattenTest, updateMutationHasCorrectParentTag) {
+  ReactNativeFeatureFlags::dangerouslyForceOverride(
+      std::make_unique<TestFlagsWithReparentingFix>(true));
+
   applyUnflattenSetup_();
 
   testViewTree_([](const StubViewTree& viewTree) {

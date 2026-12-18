@@ -11,6 +11,7 @@
 #import <cmath>
 
 #import "RCTAttributedTextUtils.h"
+#import <CoreText/CoreText.h>
 
 #import <React/NSTextStorage+FontScaling.h>
 #import <React/RCTUtils.h>
@@ -37,6 +38,108 @@ static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(EllipsizeMode ellipsi
     case EllipsizeMode::Middle:
       return NSLineBreakByTruncatingMiddle;
   }
+}
+
+static CGFloat getStrokeWidth(NSAttributedString *attributedString)
+{
+  if (attributedString.length == 0) {
+    return 0;
+  }
+  __block CGFloat strokeWidth = 0;
+  [attributedString enumerateAttribute:@"RCTTextStrokeWidth"
+                               inRange:NSMakeRange(0, attributedString.length)
+                               options:0
+                            usingBlock:^(id value, NSRange range, BOOL *stop) {
+                              if (value && [value isKindOfClass:[NSNumber class]]) {
+                                CGFloat width = [value floatValue];
+                                if (width > strokeWidth) {
+                                  strokeWidth = width;
+                                }
+                              }
+                            }];
+  return strokeWidth;
+}
+
+/**
+ * Core Text (used for the two-pass stroke rendering below) performs its own word wrapping and
+ * ignores the NSTextContainer's `maximumNumberOfLines` and truncating line break mode. If we hand it
+ * the full attributed string, an overflowing last word gets wrapped to a line that does not fit the
+ * (clamped) frame and disappears entirely - with no ellipsis. The non-stroke path avoids this because
+ * it draws the glyphs NSLayoutManager already laid out and truncated. This returns that same visible,
+ * truncated text (the visible prefix + an ellipsis) so the stroke passes match the non-stroke path.
+ *
+ * The string is only rebuilt when TextKit actually truncated something. Text that fits its line limit
+ * - including multi-line text that soft-wraps within the limit - is returned unchanged, so Core Text
+ * keeps doing its own wrapping exactly as it did before this workaround existed.
+ *
+ * Only TAIL truncation (`NSLineBreakByTruncatingTail`) is handled, and the check below enforces that.
+ * Tail truncation always lands on the last laid-out line, which is why the visible text is a
+ * contiguous prefix. Head and middle truncation also report a truncated range, but they keep the tail
+ * on screen, so treating their visible text as a prefix would drop text that is still visible.
+ */
+static NSAttributedString *getTruncatedAttributedStringForStroke(
+    NSTextStorage *textStorage,
+    NSLayoutManager *layoutManager,
+    NSTextContainer *textContainer)
+{
+  // A non-tail mode is either not truncating at all (no line limit means clipping, and the frame was
+  // measured to fit every wrapped line) or is a mode this function cannot express as a prefix. Either
+  // way, Core Text lays out the full string as it did before this workaround existed.
+  if (textContainer.lineBreakMode != NSLineBreakByTruncatingTail) {
+    return textStorage;
+  }
+
+  [layoutManager ensureLayoutForTextContainer:textContainer];
+  NSRange fullGlyphRange = [layoutManager glyphRangeForTextContainer:textContainer];
+  if (fullGlyphRange.length == 0) {
+    return textStorage;
+  }
+
+  // Tail truncation always lands on the last laid-out line, so the truncated fragment can be found
+  // from the final glyph instead of walking every fragment. `truncatedGlyphRangeInLineFragment...`
+  // is documented in terms of a fragment rather than an arbitrary glyph, so resolve the fragment's
+  // own glyph range first and query with its first glyph.
+  NSRange lastLineGlyphRange;
+  [layoutManager lineFragmentRectForGlyphAtIndex:NSMaxRange(fullGlyphRange) - 1 effectiveRange:&lastLineGlyphRange];
+  NSRange truncatedGlyphRange =
+      [layoutManager truncatedGlyphRangeInLineFragmentForGlyphAtIndex:lastLineGlyphRange.location];
+
+  // Nothing was truncated, so every wrapped line fits the frame and Core Text can lay out the full
+  // string itself. This is the path multi-line text that fits its line limit takes.
+  if (truncatedGlyphRange.location == NSNotFound) {
+    return textStorage;
+  }
+
+  NSRange truncatedCharRange = [layoutManager characterRangeForGlyphRange:truncatedGlyphRange actualGlyphRange:NULL];
+  if (truncatedCharRange.location == 0 || truncatedCharRange.location > textStorage.length) {
+    return textStorage;
+  }
+
+  // Everything before the truncation point is visible, and TextKit sized that prefix to leave room
+  // for the ellipsis it draws over the truncated range - so prefix + ellipsis is exactly what the
+  // non-stroke path renders, and it re-wraps to the same lines under the same container width.
+  //
+  // Trailing whitespace is dropped first. TextKit lets it hang past the container edge for free, but
+  // with an ellipsis after it, it counts toward the line width and can push the ellipsis onto a line
+  // the frame cannot hold - reintroducing the very bug this function exists to fix. A trailing
+  // newline would do so unconditionally.
+  NSUInteger visibleLength = truncatedCharRange.location;
+  NSCharacterSet *whitespace = [NSCharacterSet whitespaceAndNewlineCharacterSet];
+  while (visibleLength > 0 && [whitespace characterIsMember:[textStorage.string characterAtIndex:visibleLength - 1]]) {
+    visibleLength--;
+  }
+  if (visibleLength == 0) {
+    return textStorage;
+  }
+
+  NSMutableAttributedString *truncated =
+      [[textStorage attributedSubstringFromRange:NSMakeRange(0, visibleLength)] mutableCopy];
+  NSDictionary<NSAttributedStringKey, id> *ellipsisAttributes =
+      [textStorage attributesAtIndex:truncated.length - 1 effectiveRange:NULL];
+  [truncated appendAttributedString:[[NSAttributedString alloc] initWithString:@"\u2026"
+                                                                   attributes:ellipsisAttributes]];
+
+  return truncated;
 }
 
 - (TextMeasurement)measureNSAttributedString:(NSAttributedString *)attributedString
@@ -131,6 +234,7 @@ static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(EllipsizeMode ellipsi
 - (void)drawAttributedString:(const AttributedString &)attributedString
          paragraphAttributes:(ParagraphAttributes)paragraphAttributes
                        frame:(CGRect)frame
+                  viewBounds:(CGRect)viewBounds
            drawHighlightPath:(void (^_Nullable)(UIBezierPath *highlightPath))block
 {
   NSTextStorage *textStorage = [self
@@ -141,9 +245,9 @@ static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(EllipsizeMode ellipsi
   NSTextContainer *textContainer = layoutManager.textContainers.firstObject;
 
 #if TARGET_OS_MACCATALYST
-  CGContextRef context = UIGraphicsGetCurrentContext();
-  CGContextSaveGState(context);
-  CGContextSetShouldSmoothFonts(context, NO);
+  CGContextRef macCatalystContext = UIGraphicsGetCurrentContext();
+  CGContextSaveGState(macCatalystContext);
+  CGContextSetShouldSmoothFonts(macCatalystContext, NO);
 #endif
 
   NSRange glyphRange = [layoutManager glyphRangeForTextContainer:textContainer];
@@ -151,10 +255,96 @@ static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(EllipsizeMode ellipsi
   [self processTruncatedAttributedText:textStorage textContainer:textContainer layoutManager:layoutManager];
 
   [layoutManager drawBackgroundForGlyphRange:glyphRange atPoint:frame.origin];
-  [layoutManager drawGlyphsForGlyphRange:glyphRange atPoint:frame.origin];
+  NSRange characterRange = [layoutManager characterRangeForGlyphRange:glyphRange actualGlyphRange:NULL];
 
+  CGFloat strokeWidth = getStrokeWidth(textStorage);
+  __block UIColor *strokeColor = nil;
+  if (strokeWidth > 0) {
+    [textStorage enumerateAttribute:@"RCTTextStrokeColor"
+                            inRange:characterRange
+                            options:0
+                         usingBlock:^(id value, NSRange range, BOOL *stop) {
+                           if ([value isKindOfClass:[UIColor class]]) {
+                             strokeColor = value;
+                             *stop = YES;
+                           }
+                         }];
+  }
+  if (strokeWidth > 0 && strokeColor) {
+    CGContextRef context = UIGraphicsGetCurrentContext();
+    CGContextSetLineWidth(context, strokeWidth);
+    CGContextSetLineJoin(context, kCGLineJoinRound);
+    CGContextSetLineCap(context, kCGLineCapRound);
+
+    // Shift glyphs by strokeWidth/2 when there's room so the outward stroke fits; otherwise
+    // center whatever slack is left. `_measureTextStorage:` grew the returned size by
+    // strokeWidth, so `frame.size` is already inflated - `frame.size - strokeWidth` recovers
+    // the natural text size and `viewBounds - frame + strokeWidth` is the slack around it.
+    // `frame` has the size the text was laid out in. While a LayoutAnimation grows the view,
+    // `viewBounds` is interpolated and smaller than that, so don't count the missing part:
+    // the text keeps the position it has at the end of the animation, and the bounds clip it
+    // like they clip the non-stroke text.
+    CGFloat slackX = MAX(viewBounds.size.width - frame.size.width, 0) + strokeWidth;
+    CGFloat slackY = MAX(viewBounds.size.height - frame.size.height, 0) + strokeWidth;
+    CGFloat strokeShiftX =
+        (slackX <= 0) ? 0 : (slackX >= strokeWidth ? strokeWidth / 2.0 : slackX / 2.0);
+    CGFloat strokeShiftY =
+        (slackY <= 0) ? 0 : (slackY >= strokeWidth ? strokeWidth / 2.0 : slackY / 2.0);
+
+    // Core Text ignores the container's line limit / truncation, so feed it the same visible,
+    // truncated text NSLayoutManager laid out; otherwise an overflowing last word would vanish.
+    NSAttributedString *visibleText =
+        getTruncatedAttributedStringForStroke(textStorage, layoutManager, textContainer);
+    NSRange visibleRange = NSMakeRange(0, visibleText.length);
+
+    // PASS 1: Draw stroke outline
+    CGContextSaveGState(context);
+    CGContextSetTextDrawingMode(context, kCGTextStroke);
+
+    NSMutableAttributedString *strokeText = [visibleText mutableCopy];
+    [strokeText addAttribute:NSForegroundColorAttributeName value:strokeColor range:visibleRange];
+
+    CGContextSetTextMatrix(context, CGAffineTransformIdentity);
+    // Core Text draws y-up and lays lines out from the top of the path rect. Moving the origin to
+    // the bottom edge of `frame` and flipping puts the first line at `frame.origin.y`, where the
+    // non-stroke path draws it, whatever the size of `viewBounds`.
+    CGContextTranslateCTM(
+        context, frame.origin.x + strokeShiftX, frame.origin.y + frame.size.height + strokeShiftY);
+    CGContextScaleCTM(context, 1.0, -1.0);
+
+    CTFramesetterRef framesetter = CTFramesetterCreateWithAttributedString((CFAttributedStringRef)strokeText);
+    CGMutablePathRef path = CGPathCreateMutable();
+    CGPathAddRect(path, NULL, CGRectMake(0, 0, frame.size.width, frame.size.height));
+    CTFrameRef ctFrame = CTFramesetterCreateFrame(framesetter, CFRangeMake(0, 0), path, NULL);
+    CTFrameDraw(ctFrame, context);
+    CFRelease(ctFrame);
+    CFRelease(path);
+    CFRelease(framesetter);
+    CGContextRestoreGState(context);
+
+    // PASS 2: Draw fill on top
+    CGContextSaveGState(context);
+    CGContextSetTextDrawingMode(context, kCGTextFill);
+
+    CGContextSetTextMatrix(context, CGAffineTransformIdentity);
+    CGContextTranslateCTM(
+        context, frame.origin.x + strokeShiftX, frame.origin.y + frame.size.height + strokeShiftY);
+    CGContextScaleCTM(context, 1.0, -1.0);
+
+    framesetter = CTFramesetterCreateWithAttributedString((CFAttributedStringRef)visibleText);
+    path = CGPathCreateMutable();
+    CGPathAddRect(path, NULL, CGRectMake(0, 0, frame.size.width, frame.size.height));
+    ctFrame = CTFramesetterCreateFrame(framesetter, CFRangeMake(0, 0), path, NULL);
+    CTFrameDraw(ctFrame, context);
+    CFRelease(ctFrame);
+    CFRelease(path);
+    CFRelease(framesetter);
+    CGContextRestoreGState(context);
+  } else {
+    [layoutManager drawGlyphsForGlyphRange:glyphRange atPoint:frame.origin];
+  }
 #if TARGET_OS_MACCATALYST
-  CGContextRestoreGState(context);
+  CGContextRestoreGState(macCatalystContext);
 #endif
 
   // Custom decoration pass: enumerate `RCTCustomDecorationAttributeName`
@@ -289,8 +479,6 @@ static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(EllipsizeMode ellipsi
 
   if (block != nil) {
     __block UIBezierPath *highlightPath = nil;
-    NSRange characterRange = [layoutManager characterRangeForGlyphRange:glyphRange actualGlyphRange:NULL];
-
     [textStorage
         enumerateAttribute:RCTAttributedStringIsHighlightedAttributeName
                    inRange:characterRange
@@ -603,6 +791,13 @@ static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(EllipsizeMode ellipsi
       enumeratedLinesHeight += layoutManager.extraLineFragmentUsedRect.size.height;
     }
     size.height = enumeratedLinesHeight;
+  }
+
+  // Reserve space for the outward stroke on both axes so it isn't clipped
+  CGFloat strokeWidth = getStrokeWidth(textStorage);
+  if (strokeWidth > 0) {
+    size.width += strokeWidth;
+    size.height += strokeWidth;
   }
 
   facebook::react::Size roundedSize = facebook::react::internal_roundTextMeasurementToPixelGrid(

@@ -418,8 +418,41 @@ UIFont *RCTFontWithFontProperties(RCTFontProperties fontProperties)
         fontNames = [UIFont fontNamesForFamilyName:font.familyName];
         fontWeight = (fontWeight != 0.0) ? fontWeight : RCTGetFontWeight(font);
       } else {
-        // Failback to system font.
-        font = RCTDefaultFontWithFontProperties(fontProperties);
+        // Check if font string is a list of fonts comma separated
+        NSArray *rawFontFamilies = [fontProperties.family componentsSeparatedByString:@","];
+        if (rawFontFamilies.count >= 1) {
+          // `fontNamesForFamilyName:` can return nil for an unknown family, and appending to nil
+          // gives nil, which would drop every name found below.
+          NSArray *updatedFontNames = fontNames ?: @[];
+
+          for (NSString *rawName in rawFontFamilies) {
+            // Trim surrounding whitespace so tokens like " CustomFont-Bold"
+            // produced by `, ` separators still match via -fontWithName:
+            NSString *name = [rawName stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+            if (name.length == 0) {
+              continue;
+            }
+            UIFont *font = [UIFont fontWithName:name size:effectiveFontSize];
+            if (font) {
+              // Expand to all faces of the resolved family so the candidate loop
+              // below can pick italic/weighted variants. Mirrors what the
+              // single-name path does
+              updatedFontNames = [updatedFontNames arrayByAddingObjectsFromArray:
+                                  [UIFont fontNamesForFamilyName:font.familyName]];
+              // Default the weight to the first resolved face when not explicitly set from fontProperties.weight
+              fontWeight = fontWeight ?: RCTGetFontWeight(font);
+            }
+          }
+
+          fontNames = updatedFontNames;
+        }
+
+        // Neither the family nor any name in the list is installed. This can't be an `else` of the
+        // check above: `componentsSeparatedByString:` always returns at least one component.
+        if (fontNames.count == 0) {
+          // Failback to system font.
+          font = RCTDefaultFontWithFontProperties(fontProperties);
+        }
       }
     }
 

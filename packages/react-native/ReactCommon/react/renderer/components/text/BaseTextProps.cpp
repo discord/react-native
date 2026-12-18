@@ -31,6 +31,30 @@ static TextAttributes convertRawProp(
       "color",
       sourceTextAttributes.foregroundColor,
       defaultTextAttributes.foregroundColor);
+  textAttributes.gradientColors = convertRawProp(
+      context,
+      rawProps,
+      "gradientColors",
+      sourceTextAttributes.gradientColors,
+      defaultTextAttributes.gradientColors);
+  textAttributes.gradientAngle = convertRawProp(
+      context,
+      rawProps,
+      "gradientAngle",
+      sourceTextAttributes.gradientAngle,
+      defaultTextAttributes.gradientAngle);
+  textAttributes.gradientLength = convertRawProp(
+      context,
+      rawProps,
+      "gradientLength",
+      sourceTextAttributes.gradientLength,
+      defaultTextAttributes.gradientLength);
+  textAttributes.gradientMode = convertRawProp(
+      context,
+      rawProps,
+      "gradientMode",
+      sourceTextAttributes.gradientMode,
+      defaultTextAttributes.gradientMode);
 
   // Font
   textAttributes.fontFamily = convertRawProp(
@@ -178,6 +202,20 @@ static TextAttributes convertRawProp(
       sourceTextAttributes.textShadowColor,
       defaultTextAttributes.textShadowColor);
 
+  // Stroke
+  textAttributes.textStrokeWidth = convertRawProp(
+      context,
+      rawProps,
+      "textStrokeWidth",
+      sourceTextAttributes.textStrokeWidth,
+      defaultTextAttributes.textStrokeWidth);
+  textAttributes.textStrokeColor = convertRawProp(
+      context,
+      rawProps,
+      "textStrokeColor",
+      sourceTextAttributes.textStrokeColor,
+      defaultTextAttributes.textStrokeColor);
+
   // Special
   textAttributes.isHighlighted = convertRawProp(
       context,
@@ -253,6 +291,14 @@ void BaseTextProps::setProp(
   switch (hash) {
     REBUILD_FIELD_SWITCH_CASE(
         defaults, value, textAttributes, foregroundColor, "color");
+    REBUILD_FIELD_SWITCH_CASE(
+        defaults, value, textAttributes, gradientColors, "gradientColors");
+    REBUILD_FIELD_SWITCH_CASE(
+        defaults, value, textAttributes, gradientAngle, "gradientAngle");
+    REBUILD_FIELD_SWITCH_CASE(
+        defaults, value, textAttributes, gradientLength, "gradientLength");
+    REBUILD_FIELD_SWITCH_CASE(
+        defaults, value, textAttributes, gradientMode, "gradientMode");
     REBUILD_FIELD_SWITCH_CASE(
         defaults, value, textAttributes, fontFamily, "fontFamily");
     REBUILD_FIELD_SWITCH_CASE(
@@ -331,6 +377,10 @@ void BaseTextProps::setProp(
         defaults, value, textAttributes, textShadowRadius, "textShadowRadius");
     REBUILD_FIELD_SWITCH_CASE(
         defaults, value, textAttributes, textShadowColor, "textShadowColor");
+    REBUILD_FIELD_SWITCH_CASE(
+        defaults, value, textAttributes, textStrokeWidth, "textStrokeWidth");
+    REBUILD_FIELD_SWITCH_CASE(
+        defaults, value, textAttributes, textStrokeColor, "textStrokeColor");
     REBUILD_FIELD_SWITCH_CASE(
         defaults, value, textAttributes, isHighlighted, "isHighlighted");
     REBUILD_FIELD_SWITCH_CASE(

@@ -12,6 +12,7 @@
 #include <functional>
 #include <limits>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include <React/Graphics.h>
@@ -49,6 +50,10 @@ class TextAttributes : public DebugStringConvertible {
   SharedColor foregroundColor{};
   SharedColor backgroundColor{};
   Float opacity{std::numeric_limits<Float>::quiet_NaN()};
+  std::optional<std::vector<SharedColor>> gradientColors{};
+  Float gradientAngle{std::numeric_limits<Float>::quiet_NaN()};
+  Float gradientLength{std::numeric_limits<Float>::quiet_NaN()};
+  std::optional<std::string> gradientMode{}; // "mirror" or "clamp"
 
   // Font
   // We list 4-byte fields first to mitigate alignment gaps created by smaller
@@ -84,6 +89,10 @@ class TextAttributes : public DebugStringConvertible {
   std::optional<Size> textShadowOffset{};
   Float textShadowRadius{std::numeric_limits<Float>::quiet_NaN()};
   SharedColor textShadowColor{};
+
+  // Stroke
+  Float textStrokeWidth{std::numeric_limits<Float>::quiet_NaN()};
+  SharedColor textStrokeColor{};
 
   // Special
   std::optional<bool> isHighlighted{};
@@ -152,6 +161,11 @@ struct hash<facebook::react::TextAttributes> {
         textAttributes.textShadowRadius,
         textAttributes.textDecorationColor,
         textAttributes.textShadowColor,
+        textAttributes.textStrokeWidth,
+        textAttributes.textStrokeColor,
+        textAttributes.gradientColors,
+        textAttributes.gradientAngle,
+        textAttributes.gradientLength,
         textEffectsHash);
     facebook::react::hash_combine_optionals(
         seed,
@@ -168,6 +182,7 @@ struct hash<facebook::react::TextAttributes> {
         textAttributes.textDecorationLineType,
         textAttributes.textDecorationStyle,
         textAttributes.textShadowOffset,
+        textAttributes.gradientMode,
         textAttributes.isHighlighted,
         textAttributes.isPressable,
         textAttributes.layoutDirection,

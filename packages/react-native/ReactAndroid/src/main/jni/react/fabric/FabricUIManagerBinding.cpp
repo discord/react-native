@@ -645,6 +645,20 @@ void FabricUIManagerBinding::uninstallFabricUIManager() {
   }
 
   std::unique_lock lock(installMutex_);
+
+  // Invariant: these clears must precede animationDriver_/scheduler_ reset.
+  // getScheduler() vends shared_ptr copies, so the Scheduler can outlive this
+  // call and ~Scheduler() is otherwise the only thing that nulls these.
+  if (scheduler_) {
+    scheduler_->setDelegate(nullptr);
+    if (auto uiManager = scheduler_->getUIManager()) {
+      uiManager->setAnimationDelegate(nullptr);
+    }
+  }
+  if (animationDriver_) {
+    animationDriver_->setLayoutAnimationStatusDelegate(nullptr);
+  }
+
   animationDriver_ = nullptr;
   scheduler_ = nullptr;
   animationChoreographer_ = nullptr;
@@ -665,7 +679,8 @@ FabricUIManagerBinding::getMountingManager(const char* locationHint) {
 
 void FabricUIManagerBinding::schedulerDidFinishTransaction(
     const std::shared_ptr<const MountingCoordinator>& mountingCoordinator) {
-  if (ReactNativeFeatureFlags::enableAccumulatedUpdatesInRawPropsAndroid()) {
+  if (ReactNativeFeatureFlags::usePullModelOnAndroid() ||
+      ReactNativeFeatureFlags::enableAccumulatedUpdatesInRawPropsAndroid()) {
     // We don't do anything here. We will pull the transaction in
     // `schedulerShouldRenderTransactions`.
   } else {
@@ -715,7 +730,12 @@ void FabricUIManagerBinding::schedulerShouldRenderTransactions(
     }
   }
 
-  if (ReactNativeFeatureFlags::enableMountingCoordinatorPullModelAndroid()) {
+  if (ReactNativeFeatureFlags::usePullModelOnAndroid()) {
+    // Discord pull model: pull + execute the transaction on the UI thread at
+    // the next frame. Takes precedence over upstream's pull model below.
+    mountingManager->scheduleMount(mountingCoordinator);
+  } else if (
+      ReactNativeFeatureFlags::enableMountingCoordinatorPullModelAndroid()) {
     // Pull model: do NOT pull the transaction or build the batch here (on the
     // commit thread). Just notify Java that a transaction is available; the UI
     // thread calls back into `pullAndExecuteTransaction` at its next mount
@@ -895,6 +915,17 @@ void FabricUIManagerBinding::schedulerDidClearPendingSnapshots() {
   if (mountingManager_) {
     mountingManager_->clearPendingSnapshots();
   }
+}
+
+void FabricUIManagerBinding::schedulerMeasureAsyncOnUI(
+    const facebook::react::ShadowView& shadowView,
+    const std::function<void(folly::dynamic)>& callback) {
+  auto mountingManager = getMountingManager("schedulerMeasureAsyncOnUI");
+  if (!mountingManager) {
+    return;
+  }
+
+  mountingManager->measureAsyncOnUI(shadowView, callback);
 }
 
 void FabricUIManagerBinding::onAnimationStarted() {

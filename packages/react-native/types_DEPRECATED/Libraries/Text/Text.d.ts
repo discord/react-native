@@ -11,7 +11,7 @@ import type * as React from 'react';
 import {Constructor} from '../../private/Utilities';
 import {AccessibilityProps} from '../Components/View/ViewAccessibility';
 import {HostInstance} from '../../public/ReactNativeTypes';
-import {ColorValue, StyleProp} from '../StyleSheet/StyleSheet';
+import {ColorValue, OpaqueColorValue, StyleProp} from '../StyleSheet/StyleSheet';
 import {TextStyle, ViewStyle} from '../StyleSheet/StyleSheetTypes';
 import {
   GestureResponderEvent,
@@ -218,6 +218,38 @@ export interface TextProps
    */
   pressRetentionOffset?:
     {top: number; left: number; bottom: number; right: number} | undefined;
+
+  /**
+   * Adds a horizontal gradient using the int based color values.
+   */
+  gradientColors?: Array<number | OpaqueColorValue> | undefined;
+
+  /**
+   * Gradient angle in degrees. Default is 0 (horizontal).
+   */
+  gradientAngle?: number | undefined;
+
+  /**
+   * Length of the gradient along its axis, in pixels. Default is 100.
+   */
+  gradientLength?: number | undefined;
+
+  /**
+   * Gradient tiling mode. "mirror" (default) tiles the gradient back and forth.
+   * "clamp" renders the gradient once from the start to the end of the text.
+   * When using "clamp", set gradientLength to match the extent of the text along the gradient axis.
+   */
+  gradientMode?: 'mirror' | 'clamp' | undefined;
+
+  /**
+   * Width of the text stroke (outline). Creates an outer stroke effect.
+   */
+  textStrokeWidth?: number | undefined;
+
+  /**
+   * Color of the text stroke (outline).
+   */
+  textStrokeColor?: ColorValue | undefined;
 }
 
 /**

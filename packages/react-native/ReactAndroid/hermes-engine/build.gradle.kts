@@ -10,9 +10,10 @@ import de.undercouch.gradle.tasks.download.Download
 import org.apache.tools.ant.taskdefs.condition.Os
 
 plugins {
+  id("maven-publish")
   id("signing")
-  alias(libs.plugins.android.library)
-  alias(libs.plugins.download)
+  id(libs.plugins.android.library.get().pluginId)
+  id(libs.plugins.download.get().pluginId)
 }
 
 group = "com.facebook.react"
@@ -155,6 +156,7 @@ fun configureBuildForHermesCommandLineArgs(
       "-B",
       hermesBuildDir.toString(),
       "-DJSI_DIR=" + jsiDir.invariantSeparatorsPath,
+      "-DICU_FOUND=1",
       "-DCMAKE_BUILD_TYPE=Release",
   )
   if (enableDebugger) {
@@ -353,8 +355,8 @@ android {
     ndk { abiFilters.addAll(reactNativeArchitectures()) }
 
     compileOptions {
-      sourceCompatibility = JavaVersion.VERSION_17
-      targetCompatibility = JavaVersion.VERSION_17
+      sourceCompatibility = JavaVersion.VERSION_21
+      targetCompatibility = JavaVersion.VERSION_21
     }
   }
 
@@ -429,6 +431,13 @@ android {
     jniLibs.excludes.add("**/libfbjni.so")
   }
 
+  publishing {
+    multipleVariants {
+      withSourcesJar()
+      allVariants()
+    }
+  }
+
   prefab { create("hermesvm") { headers = prefabHeadersDir.absolutePath } }
 }
 
@@ -448,4 +457,15 @@ afterEvaluate {
 tasks.withType<JavaCompile>().configureEach {
   options.compilerArgs.add("-Xlint:deprecation,unchecked")
   options.compilerArgs.add("-Werror")
+}
+
+/* Publishing Configuration */
+apply(from = "../publish.gradle")
+
+// We need to override the artifact ID as this project is called `hermes-engine` but
+// the maven coordinates are on `hermes-android`.
+// Please note that the original coordinates, `hermes-engine`, have been voided
+// as they caused https://github.com/facebook/react-native/issues/35210
+publishing {
+  publications { getByName("release", MavenPublication::class) { artifactId = "hermes-android" } }
 }

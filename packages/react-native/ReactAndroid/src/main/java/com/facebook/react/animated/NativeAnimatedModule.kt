@@ -23,6 +23,7 @@ import com.facebook.react.bridge.UIManagerListener
 import com.facebook.react.bridge.buildReadableMap
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.common.annotations.VisibleForTesting
+import com.facebook.react.internal.QueueCompat
 import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.modules.core.ReactChoreographer
 import com.facebook.react.uimanager.GuardedFrameCallback
@@ -30,7 +31,6 @@ import com.facebook.react.uimanager.UIManagerHelper
 import com.facebook.react.uimanager.common.UIManagerType
 import java.util.ArrayList
 import java.util.Queue
-import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.Volatile
 
@@ -130,7 +130,7 @@ public class NativeAnimatedModule(reactContext: ReactApplicationContext) :
   }
 
   private inner class ConcurrentOperationQueue {
-    private val queue: Queue<UIThreadOperation> = ConcurrentLinkedQueue()
+    private val queue: Queue<UIThreadOperation> = QueueCompat.create()
     private var peekedOperation: UIThreadOperation? = null
 
     @get:AnyThread

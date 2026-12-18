@@ -22,6 +22,8 @@
 using namespace facebook::react;
 
 @interface RCTDeviceInfo () <NativeDeviceInfoSpec, RCTInitializing, RCTInvalidating>
+// Atomic because the sync -getConstants reads it on the JS thread while the main thread rewrites it.
+@property (atomic, copy) NSDictionary<NSString *, id> *constants;
 @end
 
 @implementation RCTDeviceInfo {
@@ -31,7 +33,6 @@ using namespace facebook::react;
   NSDictionary *_currentInterfaceDimensions;
   BOOL _isFullscreen;
   std::atomic<BOOL> _invalidated;
-  NSDictionary *_constants;
 
   __weak UIWindow *_applicationWindow;
   NSDictionary * (^_dimensionsProvider)(void);
@@ -111,7 +112,7 @@ RCT_EXPORT_MODULE()
 
 #if TARGET_OS_IOS
   [[NSNotificationCenter defaultCenter] addObserver:self
-                                           selector:@selector(interfaceFrameDidChange)
+                                           selector:@selector(interfaceFrameDidChangeAsync)
                                                name:UIDeviceOrientationDidChangeNotification
                                              object:nil];
 #endif
@@ -122,7 +123,7 @@ RCT_EXPORT_MODULE()
 - (void)invalidateCachedConstants
 {
   RCTAssertMainQueue();
-  _constants = @{
+  self.constants = @{
     @"Dimensions" : [self _exportedDimensions],
     // Note:
     // This prop is deprecated and will be removed in a future release.
@@ -130,6 +131,30 @@ RCT_EXPORT_MODULE()
     // Use <SafeAreaView> instead.
     @"isIPhoneX_deprecated" : @(RCTIsIPhoneNotched()),
   };
+
+  [self _observeKeyWindowIfNeeded];
+}
+
+- (void)_observeKeyWindowIfNeeded
+{
+  RCTAssertMainQueue();
+  if (_invalidated) {
+    return;
+  }
+
+  // The key window is looked up again instead of trusting the one captured in -init: when the host
+  // app creates its window after this module is built, that capture is nil, the KVO below is never
+  // installed, and app activation is left as the only trigger for a dimensions update.
+  // A nil key window means there is nothing to observe yet (backgrounded app, scene transition);
+  // keeping the current observer is better than dropping it until the next trigger comes along.
+  UIWindow *keyWindow = RCTKeyWindow();
+  if (keyWindow == nil || keyWindow == _applicationWindow) {
+    return;
+  }
+
+  [_applicationWindow removeObserver:self forKeyPath:kFrameKeyPath];
+  _applicationWindow = keyWindow;
+  [_applicationWindow addObserver:self forKeyPath:kFrameKeyPath options:NSKeyValueObservingOptionNew context:nil];
 }
 
 - (void)invalidate
@@ -236,13 +261,13 @@ static NSDictionary *RCTExportedDimensions(CGFloat fontScale)
 
 - (NSDictionary<NSString *, id> *)getConstants
 {
-  return _constants;
+  return self.constants;
 }
 
 - (void)didReceiveNewContentSizeMultiplier
 {
   [self invalidateCachedConstants];
-  NSDictionary *nextInterfaceDimensions = _constants[@"Dimensions"];
+  NSDictionary *nextInterfaceDimensions = self.constants[@"Dimensions"];
 
   RCTModuleRegistry *moduleRegistry = _moduleRegistry;
   RCTExecuteOnMainQueue(^{
@@ -280,7 +305,7 @@ static NSDictionary *RCTExportedDimensions(CGFloat fontScale)
   if ((isOrientationChanging || isResizingOrChangingToFullscreen) && RCTIsAppActive()) {
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
-    NSDictionary *nextInterfaceDimensions = _constants[@"Dimensions"];
+    NSDictionary *nextInterfaceDimensions = self.constants[@"Dimensions"];
     [[_moduleRegistry moduleForName:"EventDispatcher"] sendDeviceEventWithName:@"didUpdateDimensions"
                                                                           body:nextInterfaceDimensions];
     // We only want to track the current _currentInterfaceOrientation and _isFullscreen only
@@ -298,12 +323,29 @@ static NSDictionary *RCTExportedDimensions(CGFloat fontScale)
   RCTExecuteOnMainQueue(^{
     [weakSelf _interfaceFrameDidChange];
   });
+
+}
+
+// Because this RCTDeviceInfo uses dispatch_get_main_queue, RCTExecuteOnMainQueue
+// as specified in the interfaceFrameDidChange method will run without delay.
+//
+// The call to get window measurements may not be accurate as the window 
+// may not have updated yet. To ensure we get the correct window measurements
+// use `dispatch_async` to delay a tick and wait for the window to update.
+//
+// This bug was observed and reproduced on an iPad but may exist for iPhone as well.
+- (void)interfaceFrameDidChangeAsync
+{
+  __weak __typeof(self) weakSelf = self;
+  dispatch_async(dispatch_get_main_queue(), ^{
+      [weakSelf _interfaceFrameDidChange];
+  });
 }
 
 - (void)_interfaceFrameDidChange
 {
   [self invalidateCachedConstants];
-  NSDictionary *nextInterfaceDimensions = _constants[@"Dimensions"];
+  NSDictionary *nextInterfaceDimensions = self.constants[@"Dimensions"];
 
   // update and publish the even only when the app is in active state
   if (!([nextInterfaceDimensions isEqual:_currentInterfaceDimensions]) && RCTIsAppActive()) {

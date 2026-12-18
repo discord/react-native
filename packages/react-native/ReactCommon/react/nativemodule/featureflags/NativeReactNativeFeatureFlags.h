@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<e019e3f6efa2ff2df03dc32a4b8ae86c>>
+ * @generated SignedSource<<2d26d73040c17bc5389dbdf82864ab3a>>
  */
 
 /**
@@ -64,6 +64,8 @@ class NativeReactNativeFeatureFlags
 
   bool disableViewPreallocationAndroid(jsi::Runtime& runtime);
 
+  double discordUiManagerOptimization(jsi::Runtime& runtime);
+
   bool enableAccessibilityOrder(jsi::Runtime& runtime);
 
   bool enableAccumulatedUpdatesInRawPropsAndroid(jsi::Runtime& runtime);
@@ -94,11 +96,15 @@ class NativeReactNativeFeatureFlags
 
   bool enableFabricLogs(jsi::Runtime& runtime);
 
+  bool enableFixForParentTagDuringReparenting(jsi::Runtime& runtime);
+
   bool enableFlexboxAutoMinSizeInStrictMode(jsi::Runtime& runtime);
 
   bool enableFollowUpMountItemDispatchAndroid(jsi::Runtime& runtime);
 
   bool enableIOSCompressedTextFrameAdjustment(jsi::Runtime& runtime);
+
+  bool enableIOSExperimentalAutoFocusImplementation(jsi::Runtime& runtime);
 
   bool enableIOSTextBaselineOffsetPerLine(jsi::Runtime& runtime);
 
@@ -141,6 +147,8 @@ class NativeReactNativeFeatureFlags
   bool enablePropsUpdateReconciliationAndroid(jsi::Runtime& runtime);
 
   bool enableResizeObserverByDefault(jsi::Runtime& runtime);
+
+  bool enableSchedulerDelegateInvalidation(jsi::Runtime& runtime);
 
   bool enableSwiftUIBasedFilters(jsi::Runtime& runtime);
 
@@ -194,6 +202,8 @@ class NativeReactNativeFeatureFlags
 
   bool redBoxV2IOS(jsi::Runtime& runtime);
 
+  bool runtimeCrashUiThreadUtils(jsi::Runtime& runtime);
+
   bool shouldPressibilityUseW3CPointerEventsForHover(jsi::Runtime& runtime);
 
   bool shouldTriggerResponderTransferOnScrollAndroid(jsi::Runtime& runtime);
@@ -218,9 +228,15 @@ class NativeReactNativeFeatureFlags
 
   bool useNestedScrollViewAndroid(jsi::Runtime& runtime);
 
+  bool usePullModelOnAndroid(jsi::Runtime& runtime);
+
   bool useSharedAnimatedBackend(jsi::Runtime& runtime);
 
+  bool useSilenceErrorSMMViewNotFound(jsi::Runtime& runtime);
+
   bool useTraitHiddenOnAndroid(jsi::Runtime& runtime);
+
+  bool useTraitHiddenOnIOS(jsi::Runtime& runtime);
 
   bool useTurboModuleInterop(jsi::Runtime& runtime);
 

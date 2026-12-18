@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <unordered_map>
@@ -20,6 +21,7 @@ namespace facebook::react {
 
 struct AnimatedProps;
 
+class MountingCoordinator;
 class MountingTransaction;
 
 class FabricMountingManager final {
@@ -76,6 +78,10 @@ class FabricMountingManager final {
    */
   void onTransactionAvailable(SurfaceId surfaceId);
 
+  void scheduleMount(const std::shared_ptr<const MountingCoordinator>& mountingCoordinator);
+
+  void scheduleMountRunnable(SurfaceId surfaceId, std::function<void()> &&f);
+
   void dispatchCommand(const ShadowView &shadowView, const std::string &commandName, const folly::dynamic &args);
 
   void sendAccessibilityEvent(const ShadowView &shadowView, const std::string &eventType);
@@ -97,6 +103,10 @@ class FabricMountingManager final {
   void clearPendingSnapshots();
 
   void scheduleReactRevisionMerge(SurfaceId surfaceId);
+
+  void measureAsyncOnUI(
+      const ShadowView& shadowView,
+      const std::function<void(folly::dynamic)>& callback);
 
  private:
   bool isOnMainThread();

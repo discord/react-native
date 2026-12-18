@@ -3,6 +3,8 @@
 # This source code is licensed under the MIT license found in the
 # LICENSE file in the root directory of this source tree.
 
+require_relative "../scripts/react_native_pods"
+
 folly_config = get_folly_config()
 folly_config_file = folly_config[:config_file]
 folly_release_version = folly_config[:version]
@@ -25,7 +27,7 @@ Pod::Spec.new do |spec|
   spec.dependency "DoubleConversion"
   spec.dependency "glog"
   spec.dependency "fast_float", "8.0.0"
-  spec.dependency "fmt", "12.1.0"
+  spec.dependency "fmt", "12.2.0"
   spec.compiler_flags = '-Wno-documentation -faligned-new'
   spec.source_files = 'folly/String.cpp',
                       'folly/Conv.cpp',
