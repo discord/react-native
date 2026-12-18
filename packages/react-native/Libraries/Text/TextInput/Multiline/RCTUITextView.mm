@@ -7,6 +7,7 @@
 
 #import <React/RCTUITextView.h>
 
+#import <React/RCTConstants.h>
 #import <React/RCTUtils.h>
 #import <React/UIView+React.h>
 
@@ -220,8 +221,17 @@ static UIColor *defaultPlaceholderColor(void)
   [super paste:sender];
 }
 
-// UIKit asks this on every focus to decide whether the keyboard offers stickers. Without it, UIKit
-// finds out with a blocking pasteboard call on the main thread. NO keeps stickers hidden, as before.
+// UIKit's image-paste check, run on every focus, calls -supportsImagePaste when the view responds to it and asks
+// the pasteboard otherwise. See RCTSetTextInputSkipsImagePasteCheck.
+- (BOOL)respondsToSelector:(SEL)aSelector
+{
+  if (aSelector == @selector(supportsImagePaste)) {
+    return RCTGetTextInputSkipsImagePasteCheck();
+  }
+  return [super respondsToSelector:aSelector];
+}
+
+// The pasteboard check also answers NO for this view, so the keyboard still offers no stickers.
 - (BOOL)supportsImagePaste
 {
   return NO;
