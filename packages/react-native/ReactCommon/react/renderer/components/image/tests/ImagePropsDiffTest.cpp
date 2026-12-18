@@ -88,6 +88,24 @@ TEST(ImagePropsDiffTest, emitsASameUriSourceWhenItsOtherFieldsChange) {
   expectPayloads(commits);
 }
 
+// Discord: ReactImageView reads isForceCached for each of several sources, and
+// MultiSourceHelper picks a force-cached source differently, so a change of
+// isForceCached alone has to be sent too.
+TEST(ImagePropsDiffTest, emitsSourcesWhenOnlyIsForceCachedChanges) {
+  auto sources = [](bool isForceCached) {
+    return dynamic::array(
+        dynamic::object("uri", "https://a")("width", 10)("height", 20),
+        dynamic::object("uri", "https://b")("width", 30)("height", 40)(
+            "isForceCached", isForceCached));
+  };
+  // Props 2.0 sends the first source's headers whenever the sources change.
+  dynamic noHeaders = dynamic::object("headers", dynamic::object());
+  expectPayloads({
+      {dynamic::object("source", sources(false)), noHeaders},
+      {dynamic::object("source", sources(true)), noHeaders},
+  });
+}
+
 } // namespace facebook::react
 
 #endif

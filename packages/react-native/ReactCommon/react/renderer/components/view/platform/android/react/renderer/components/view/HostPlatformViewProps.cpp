@@ -370,6 +370,10 @@ inline static void updateNativeDrawableProp(
       nativeDrawableResult["rippleRadius"] =
           nativeDrawableValue.ripple.rippleRadius.value();
     }
+    if (nativeDrawableValue.ripple.rippleCornerRadius.has_value()) {
+      nativeDrawableResult["rippleCornerRadius"] =
+          nativeDrawableValue.ripple.rippleCornerRadius.value();
+    }
     if (nativeDrawableValue.ripple.color.has_value() ||
         nativeDrawableValue.ripple.colorResourcePaths.has_value()) {
       if (nativeDrawableValue.ripple.colorResourcePaths.has_value()) {

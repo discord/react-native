@@ -473,8 +473,20 @@ void Scheduler::uiManagerDidFinishReactCommit(const ShadowTree& shadowTree) {
   }
 
   auto surfaceId = shadowTree.getSurfaceId();
+  // See comment in uiManagerDidFinishTransaction above for gating shape.
+  auto guardEnabled =
+      ReactNativeFeatureFlags::enableSchedulerDelegateInvalidation();
   runtimeScheduler_->scheduleRenderingUpdate(
-      surfaceId, [surfaceId, uiManager = uiManager_, delegate = delegate_]() {
+      surfaceId,
+      [surfaceId,
+       uiManager = uiManager_,
+       delegate = delegate_,
+       invalidated = delegateInvalidated_,
+       guardEnabled]() {
+        if (guardEnabled && *invalidated) {
+          return;
+        }
+
         bool promoted = false;
 
         uiManager->getShadowTreeRegistry().visit(
