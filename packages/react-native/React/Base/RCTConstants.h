@@ -50,3 +50,12 @@ RCT_EXTERN NSString *const RCTDidInitializeModuleNotification;
  */
 RCT_EXTERN BOOL RCTGetDispatchW3CPointerEvents(void);
 RCT_EXTERN void RCTSetDispatchW3CPointerEvents(BOOL value);
+
+/*
+ * TextInput image-paste check
+ *
+ * When YES, TextInputs tell UIKit they don't accept image paste. Otherwise UIKit finds out on every focus with a
+ * blocking pasteboard call on the main thread. Defaults to NO; set it before any TextInput is focused.
+ */
+RCT_EXTERN BOOL RCTGetTextInputSkipsImagePasteCheck(void);
+RCT_EXTERN void RCTSetTextInputSkipsImagePasteCheck(BOOL value);
