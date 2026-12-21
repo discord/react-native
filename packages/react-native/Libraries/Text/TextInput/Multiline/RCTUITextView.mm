@@ -7,6 +7,7 @@
 
 #import <React/RCTUITextView.h>
 
+#import <React/RCTConstants.h>
 #import <React/RCTUtils.h>
 #import <React/UIView+React.h>
 
@@ -254,6 +255,22 @@ static UIColor *defaultPlaceholderColor(void)
 {
   _textWasPasted = YES;
   [super paste:sender];
+}
+
+// UIKit's image-paste check, run on every focus, calls -supportsImagePaste when the view responds to it and asks
+// the pasteboard otherwise. See RCTSetTextInputSkipsImagePasteCheck.
+- (BOOL)respondsToSelector:(SEL)aSelector
+{
+  if (aSelector == @selector(supportsImagePaste)) {
+    return RCTGetTextInputSkipsImagePasteCheck();
+  }
+  return [super respondsToSelector:aSelector];
+}
+
+// The pasteboard check also answers NO for this view, so the keyboard still offers no stickers.
+- (BOOL)supportsImagePaste
+{
+  return NO;
 }
 
 // Turn off scroll animation to fix flaky scrolling.

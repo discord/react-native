@@ -39,3 +39,18 @@ void RCTSetDispatchW3CPointerEvents(BOOL value)
 {
   RCTDispatchW3CPointerEvents = value;
 }
+
+/*
+ * TextInput image-paste check
+ */
+static BOOL RCTTextInputSkipsImagePasteCheck = NO;
+
+BOOL RCTGetTextInputSkipsImagePasteCheck(void)
+{
+  return RCTTextInputSkipsImagePasteCheck;
+}
+
+void RCTSetTextInputSkipsImagePasteCheck(BOOL value)
+{
+  RCTTextInputSkipsImagePasteCheck = value;
+}
