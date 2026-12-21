@@ -8,6 +8,7 @@
 #import <React/RCTUITextField.h>
 
 #import <React/RCTBackedTextInputDelegateAdapter.h>
+#import <React/RCTConstants.h>
 #import <React/RCTTextAttributes.h>
 #import <React/RCTUtils.h>
 #import <React/UIView+React.h>
@@ -264,6 +265,20 @@
 {
   _textWasPasted = YES;
   [super paste:sender];
+}
+
+// See RCTUITextView.
+- (BOOL)respondsToSelector:(SEL)aSelector
+{
+  if (aSelector == @selector(supportsImagePaste)) {
+    return RCTGetTextInputSkipsImagePasteCheck();
+  }
+  return [super respondsToSelector:aSelector];
+}
+
+- (BOOL)supportsImagePaste
+{
+  return NO;
 }
 
 #pragma mark - Layout
