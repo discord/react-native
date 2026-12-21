@@ -455,6 +455,19 @@ internal constructor(
 
   /** Executes an [AddViewOperation] queued by the [ViewTransitionCoordinator]. */
   internal fun executeAddViewOperation(operation: AddViewOperation) {
+    // The parent or child may have been deleted or recreated while the add was queued.
+    if (
+        getNullableViewState(operation.parentTag)?.view !== operation.parent ||
+            getNullableViewState(operation.childTag)?.view !== operation.child
+    ) {
+      ReactSoftExceptionLogger.logSoftException(
+          ReactSoftExceptionLogger.Categories.SURFACE_MOUNTING_MANAGER_MISSING_VIEWSTATE,
+          ReactNoCrashSoftException(
+              "Unable to find matching viewState for parent [${operation.parentTag}] or child [${operation.childTag}] for queued addViewAt"
+          ),
+      )
+      return
+    }
     addViewAtInternal(operation.parent, operation.child, operation.index)
   }
 

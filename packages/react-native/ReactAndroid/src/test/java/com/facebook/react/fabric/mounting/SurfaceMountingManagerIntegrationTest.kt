@@ -15,6 +15,7 @@ import androidx.core.view.doOnDetach
 import com.facebook.common.logging.FLog
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.BridgeReactContext
+import com.facebook.react.bridge.ReactSoftExceptionLogger
 import com.facebook.react.fabric.mounting.MountingManager.MountItemExecutor
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsDefaults
@@ -171,7 +172,7 @@ class SurfaceMountingManagerIntegrationTest {
     val childTag = 400
     val rootView = createView(rootTag)
     val originalParentView = createView(originalParentTag)
-    createView(destinationParentTag)
+    val destinationParentView = createView(destinationParentTag)
     val childView = createView(childTag)
     activity.setContentView(rootView)
     surfaceMountingManager.addViewAt(rootTag, originalParentTag, 0)
@@ -188,7 +189,23 @@ class SurfaceMountingManagerIntegrationTest {
     surfaceMountingManager.removeViewAt(destinationParentTag, rootTag, 1)
     surfaceMountingManager.deleteView(destinationParentTag)
 
-    finishTransition(originalParentView, childView, childTag, latch)
+    val softExceptionCategories = mutableListOf<String>()
+    val listener =
+        ReactSoftExceptionLogger.ReactSoftExceptionListener { category, _ ->
+          softExceptionCategories.add(category)
+        }
+    ReactSoftExceptionLogger.addListener(listener)
+    try {
+      finishTransition(originalParentView, childView, childTag, latch)
+    } finally {
+      ReactSoftExceptionLogger.removeListener(listener)
+    }
+
+    assertThat(softExceptionCategories)
+        .contains(ReactSoftExceptionLogger.Categories.SURFACE_MOUNTING_MANAGER_MISSING_VIEWSTATE)
+    assertThat(destinationParentView.childCount).isEqualTo(0)
+    assertThat(childView.parent).isNull()
+    assertThat(getCoordinator().isEmpty()).isTrue()
   }
 
   @Test
