@@ -209,6 +209,151 @@ class SurfaceMountingManagerIntegrationTest {
   }
 
   @Test
+  fun queuedAddThenSubtreeDeleteOfParent_doesNotCrashWhenTransitionDrains() {
+    val rootTag = 100
+    val originalParentTag = 200
+    val destinationParentTag = 300
+    val childTag = 400
+    val rootView = createView(rootTag)
+    val originalParentView = createView(originalParentTag)
+    val destinationParentView = createView(destinationParentTag)
+    val childView = createView(childTag)
+    activity.setContentView(rootView)
+    surfaceMountingManager.addViewAt(rootTag, originalParentTag, 0)
+    surfaceMountingManager.addViewAt(rootTag, destinationParentTag, 1)
+    surfaceMountingManager.addViewAt(originalParentTag, childTag, 0)
+
+    startTransition(originalParentView, childView, childTag)
+    val latch = detachLatch(childView)
+    surfaceMountingManager.removeViewAt(childTag, originalParentTag, 0)
+    surfaceMountingManager.addViewAt(destinationParentTag, childTag, 0)
+
+    // Fabric deletes a subtree by removing and deleting its children before removing and deleting
+    // its root, so the child's remove and delete are queued behind its add.
+    surfaceMountingManager.removeViewAt(childTag, destinationParentTag, 0)
+    surfaceMountingManager.deleteView(childTag)
+    surfaceMountingManager.removeViewAt(destinationParentTag, rootTag, 1)
+    surfaceMountingManager.deleteView(destinationParentTag)
+
+    val messages = captureSoftExceptionMessages {
+      finishTransition(originalParentView, childView, childTag, latch)
+    }
+
+    assertThat(messages)
+        .anyMatch { it.contains("addViewAt") && it.contains("parent [300] was deleted") }
+        .anyMatch { it.contains("removeViewAt") && it.contains("parent [300] was deleted") }
+    assertThat(destinationParentView.childCount).isEqualTo(0)
+    assertThat(childView.parent).isNull()
+    assertThatThrownBy { surfaceMountingManager.getView(childTag) }
+    assertThat(getCoordinator().isEmpty()).isTrue()
+  }
+
+  @Test
+  fun queuedRemoveFromDeletedParent_detachesChildFromOldParent() {
+    val rootTag = 100
+    val originalParentTag = 200
+    val destinationParentTag = 300
+    val transitioningChildTag = 400
+    val attachedChildTag = 500
+    val rootView = createView(rootTag)
+    val originalParentView = createView(originalParentTag)
+    val destinationParentView = createView(destinationParentTag)
+    val transitioningChildView = createView(transitioningChildTag)
+    val attachedChildView = createView(attachedChildTag)
+    activity.setContentView(rootView)
+    surfaceMountingManager.addViewAt(rootTag, originalParentTag, 0)
+    surfaceMountingManager.addViewAt(rootTag, destinationParentTag, 1)
+    surfaceMountingManager.addViewAt(originalParentTag, transitioningChildTag, 0)
+    surfaceMountingManager.addViewAt(destinationParentTag, attachedChildTag, 0)
+
+    startTransition(originalParentView, transitioningChildView, transitioningChildTag)
+    val latch = detachLatch(transitioningChildView)
+    surfaceMountingManager.removeViewAt(transitioningChildTag, originalParentTag, 0)
+    surfaceMountingManager.addViewAt(destinationParentTag, transitioningChildTag, 1)
+
+    // The destination parent now has a queue, so this remove waits behind the transitioning add
+    // while the parent itself is deleted immediately.
+    surfaceMountingManager.removeViewAt(attachedChildTag, destinationParentTag, 0)
+    surfaceMountingManager.removeViewAt(destinationParentTag, rootTag, 1)
+    surfaceMountingManager.deleteView(destinationParentTag)
+    assertThat(attachedChildView.parent).isEqualTo(destinationParentView)
+
+    val messages = captureSoftExceptionMessages {
+      finishTransition(originalParentView, transitioningChildView, transitioningChildTag, latch)
+    }
+
+    assertThat(messages).anyMatch {
+      it.contains("removeViewAt of [500]") && it.contains("detached child from the old parent")
+    }
+    assertThat(destinationParentView.childCount).isEqualTo(0)
+    assertThat(attachedChildView.parent).isNull()
+    assertThat(transitioningChildView.parent).isNull()
+    assertThat(getCoordinator().isEmpty()).isTrue()
+  }
+
+  @Test
+  fun queuedOperationsForRecreatedParent_doNotTouchNewView() {
+    val rootTag = 100
+    val originalParentTag = 200
+    val destinationParentTag = 300
+    val childTag = 400
+    val rootView = createView(rootTag)
+    val originalParentView = createView(originalParentTag)
+    val oldDestinationParentView = createView(destinationParentTag)
+    val childView = createView(childTag)
+    activity.setContentView(rootView)
+    surfaceMountingManager.addViewAt(rootTag, originalParentTag, 0)
+    surfaceMountingManager.addViewAt(rootTag, destinationParentTag, 1)
+    surfaceMountingManager.addViewAt(originalParentTag, childTag, 0)
+
+    startTransition(originalParentView, childView, childTag)
+    val latch = detachLatch(childView)
+    surfaceMountingManager.removeViewAt(childTag, originalParentTag, 0)
+    surfaceMountingManager.addViewAt(destinationParentTag, childTag, 0)
+
+    // The destination parent is deleted and recreated under the same tag, then the child is
+    // inserted into the new view.
+    surfaceMountingManager.removeViewAt(childTag, destinationParentTag, 0)
+    surfaceMountingManager.removeViewAt(destinationParentTag, rootTag, 1)
+    surfaceMountingManager.deleteView(destinationParentTag)
+    val newDestinationParentView = createView(destinationParentTag)
+    surfaceMountingManager.addViewAt(rootTag, destinationParentTag, 1)
+    surfaceMountingManager.addViewAt(destinationParentTag, childTag, 0)
+    assertThat(newDestinationParentView).isNotSameAs(oldDestinationParentView)
+
+    val messages = captureSoftExceptionMessages {
+      finishTransition(originalParentView, childView, childTag, latch)
+    }
+
+    assertThat(messages)
+        .anyMatch { it.contains("addViewAt") && it.contains("parent [300] was recreated") }
+        .anyMatch { it.contains("removeViewAt") && it.contains("parent [300] was recreated") }
+    assertThat(oldDestinationParentView.childCount).isEqualTo(0)
+    assertThat(newDestinationParentView.childCount).isEqualTo(1)
+    assertThat(childView.parent).isSameAs(newDestinationParentView)
+    assertThat(getCoordinator().isEmpty()).isTrue()
+  }
+
+  @Test
+  fun queuedAddWithRecreatedChild_isSkipped() {
+    val parentTag = 100
+    val childTag = 200
+    val parentView = createView(parentTag)
+    createView(childTag)
+    val staleChildView = View(activity).apply { id = childTag }
+
+    val messages = captureSoftExceptionMessages {
+      surfaceMountingManager.executeAddViewOperation(
+          AddViewOperation(childTag, parentTag, 0, parentView, staleChildView)
+      )
+    }
+
+    assertThat(messages).anyMatch { it.contains("child [200] was recreated") }
+    assertThat(parentView.childCount).isEqualTo(0)
+    assertThat(staleChildView.parent).isNull()
+  }
+
+  @Test
   fun removeAndDelete_fullyDrains() {
     val parentTag = 300
     val child1Tag = 100
@@ -509,6 +654,25 @@ class SurfaceMountingManagerIntegrationTest {
     assertThat(latch.await(1, TimeUnit.SECONDS)).isTrue()
     val mainLooper = Looper.getMainLooper()
     Shadows.shadowOf(mainLooper).idle()
+  }
+
+  private fun captureSoftExceptionMessages(block: () -> Unit): List<String> {
+    val messages = mutableListOf<String>()
+    val missingViewState =
+        ReactSoftExceptionLogger.Categories.SURFACE_MOUNTING_MANAGER_MISSING_VIEWSTATE
+    val listener =
+        ReactSoftExceptionLogger.ReactSoftExceptionListener { category, cause ->
+          if (category == missingViewState) {
+            messages.add(cause.message.orEmpty())
+          }
+        }
+    ReactSoftExceptionLogger.addListener(listener)
+    try {
+      block()
+    } finally {
+      ReactSoftExceptionLogger.removeListener(listener)
+    }
+    return messages
   }
 
   private fun getCoordinator(): ViewTransitionCoordinator {

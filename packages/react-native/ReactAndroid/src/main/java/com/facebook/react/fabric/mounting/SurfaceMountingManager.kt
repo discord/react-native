@@ -456,19 +456,36 @@ internal constructor(
   /** Executes an [AddViewOperation] queued by the [ViewTransitionCoordinator]. */
   internal fun executeAddViewOperation(operation: AddViewOperation) {
     // The parent or child may have been deleted or recreated while the add was queued.
-    if (
-        getNullableViewState(operation.parentTag)?.view !== operation.parent ||
-            getNullableViewState(operation.childTag)?.view !== operation.child
-    ) {
+    val staleParent = describeStaleView(operation.parentTag, operation.parent)
+    val staleChild = describeStaleView(operation.childTag, operation.child)
+    if (staleParent != null || staleChild != null) {
+      val reasons =
+          listOfNotNull(
+              staleParent?.let { "parent [${operation.parentTag}] was $it" },
+              staleChild?.let { "child [${operation.childTag}] was $it" },
+          )
       ReactSoftExceptionLogger.logSoftException(
           ReactSoftExceptionLogger.Categories.SURFACE_MOUNTING_MANAGER_MISSING_VIEWSTATE,
           ReactNoCrashSoftException(
-              "Unable to find matching viewState for parent [${operation.parentTag}] or child [${operation.childTag}] for queued addViewAt"
+              "Skipping queued addViewAt of [${operation.childTag}] into [${operation.parentTag}]: ${reasons.joinToString()}"
           ),
       )
       return
     }
     addViewAtInternal(operation.parent, operation.child, operation.index)
+  }
+
+  /**
+   * Returns "deleted" or "recreated" when [tag] no longer maps to the [expected] View instance, or
+   * null when it still does.
+   */
+  private fun describeStaleView(tag: Int, expected: View): String? {
+    val view = getNullableViewState(tag)?.view
+    return when {
+      view == null -> "deleted"
+      view !== expected -> "recreated"
+      else -> null
+    }
   }
 
   @UiThread
@@ -631,6 +648,27 @@ internal constructor(
 
   /** Executes a [RemoveViewOperation] queued by the [ViewTransitionCoordinator]. */
   internal fun executeRemoveViewOperation(operation: RemoveViewOperation) {
+    // The parent may have been deleted or recreated while the remove was queued.
+    val staleParent = describeStaleView(operation.parentTag, operation.parentView)
+    if (staleParent != null) {
+      // The parent's ViewManager is no longer registered, so detach the child from the old
+      // ViewGroup directly. A child left there would hit "View already has a parent" on its next
+      // add.
+      val parentView = operation.parentView
+      val child =
+          (0 until parentView.childCount)
+              .map { parentView.getChildAt(it) }
+              .firstOrNull { it.id == operation.childTag }
+      child?.let { parentView.removeView(it) }
+      ReactSoftExceptionLogger.logSoftException(
+          ReactSoftExceptionLogger.Categories.SURFACE_MOUNTING_MANAGER_MISSING_VIEWSTATE,
+          ReactNoCrashSoftException(
+              "Skipping queued removeViewAt of [${operation.childTag}] from [${operation.parentTag}]: parent [${operation.parentTag}] was $staleParent" +
+                  if (child != null) "; detached child from the old parent directly" else ""
+          ),
+      )
+      return
+    }
     removeViewAtInternal(
         operation.parentTag, operation.parentView, operation.childTag, operation.index)
   }
