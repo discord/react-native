@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <limits>
 #include <memory>
 #include <string>
@@ -174,6 +175,13 @@ class ShadowNode : public Sealable, public DebugStringConvertible, public jsi::N
 
   ShadowNodeFamily::Shared getFamilyShared() const;
 
+  /*
+   * Returns the amount of native memory retained by this shadow node, to be
+   * reported to the JS runtime as external memory pressure.
+   * Subclasses that retain additional heap memory should override this.
+   */
+  virtual size_t getExternalMemoryPressureSize() const;
+
 #pragma mark - Mutating Methods
 
   virtual void appendChild(const std::shared_ptr<const ShadowNode> &child);
@@ -297,5 +305,13 @@ struct ShadowNodeWrapper : public jsi::NativeState {
 
   std::shared_ptr<const ShadowNode> shadowNode;
 };
+
+/*
+ * Whether shadow nodes handed to JS report their memory to the JS runtime.
+ * Off unless the RN_SHADOW_NODE_MEMORY_PRESSURE=1 env variable is set.
+ */
+bool isShadowNodeMemoryPressureEnabled();
+
+size_t getShadowNodeExternalMemoryPressureForJSExport(const std::shared_ptr<const ShadowNode> &shadowNode);
 
 } // namespace facebook::react

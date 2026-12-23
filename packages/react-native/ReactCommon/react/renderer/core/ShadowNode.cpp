@@ -15,6 +15,8 @@
 #include <react/renderer/debug/DebugStringConvertible.h>
 #include <react/renderer/debug/debugStringConvertibleUtils.h>
 
+#include <cstdlib>
+#include <cstring>
 #include <utility>
 
 namespace facebook::react {
@@ -226,6 +228,24 @@ State::Shared ShadowNode::getMostRecentState() const {
 
 int ShadowNode::getOrderIndex() const {
   return orderIndex_;
+}
+
+size_t ShadowNode::getExternalMemoryPressureSize() const {
+  return sizeof(*this);
+}
+
+bool isShadowNodeMemoryPressureEnabled() {
+  static const bool enabled = [] {
+    const char* value = std::getenv("RN_SHADOW_NODE_MEMORY_PRESSURE");
+    return value != nullptr && std::strcmp(value, "1") == 0;
+  }();
+  return enabled;
+}
+
+size_t getShadowNodeExternalMemoryPressureForJSExport(
+    const std::shared_ptr<const ShadowNode>& shadowNode) {
+  return sizeof(ShadowNodeWrapper) +
+      (shadowNode == nullptr ? 0 : shadowNode->getExternalMemoryPressureSize());
 }
 
 void ShadowNode::sealRecursive() const {
