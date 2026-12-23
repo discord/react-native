@@ -8,6 +8,7 @@
 #include "ShadowNode.h"
 #include "DynamicPropsUtilities.h"
 
+#include <logger/react_native_log.h>
 #include <react/debug/react_native_assert.h>
 #include <react/featureflags/ReactNativeFeatureFlags.h>
 #include <react/renderer/core/ComponentDescriptor.h>
@@ -15,11 +16,43 @@
 #include <react/renderer/debug/DebugStringConvertible.h>
 #include <react/renderer/debug/debugStringConvertibleUtils.h>
 
+#include <atomic>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <utility>
 
 namespace facebook::react {
+
+namespace {
+
+std::atomic<int> gActiveShadowNodeWrappers{0};
+
+void logShadowNodeWrapperEvent(
+    const char* eventName,
+    const void* wrapper,
+    const std::shared_ptr<const ShadowNode>& shadowNode,
+    int activeWrappers) {
+  if (shadowNode == nullptr ||
+      std::strcmp(shadowNode->getComponentName(), "RNTMemoryHeavyNativeView") !=
+          0) {
+    return;
+  }
+
+  char buffer[256];
+  std::snprintf(
+      buffer,
+      sizeof(buffer),
+      "ShadowNodeWrapper %s wrapper=%p node=%p tag=%d active=%d",
+      eventName,
+      wrapper,
+      shadowNode.get(),
+      shadowNode->getTag(),
+      activeWrappers);
+  react_native_log_info(buffer);
+}
+
+} // namespace
 
 /*
  * Runtime shadow node reference updates should only run from one thread at all
@@ -546,6 +579,16 @@ SharedDebugStringConvertibleList ShadowNode::getDebugProps() const {
 // a "key function" for the ShadowNodeWrapper class -- this allows for RTTI to
 // work properly across dynamic library boundaries (i.e. dynamic_cast that is
 // used by getNativeState method)
-ShadowNodeWrapper::~ShadowNodeWrapper() = default;
+ShadowNodeWrapper::ShadowNodeWrapper(
+    std::shared_ptr<const ShadowNode> shadowNode)
+    : shadowNode(std::move(shadowNode)) {
+  logShadowNodeWrapperEvent(
+      "constructed", this, this->shadowNode, ++gActiveShadowNodeWrappers);
+}
+
+ShadowNodeWrapper::~ShadowNodeWrapper() {
+  logShadowNodeWrapperEvent(
+      "destructing", this, shadowNode, --gActiveShadowNodeWrappers);
+}
 
 } // namespace facebook::react

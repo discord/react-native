@@ -296,7 +296,7 @@ class ShadowNode : public Sealable, public DebugStringConvertible, public jsi::N
 static_assert(std::has_virtual_destructor<ShadowNode>::value, "ShadowNode must have a virtual destructor");
 
 struct ShadowNodeWrapper : public jsi::NativeState {
-  explicit ShadowNodeWrapper(std::shared_ptr<const ShadowNode> shadowNode) : shadowNode(std::move(shadowNode)) {}
+  explicit ShadowNodeWrapper(std::shared_ptr<const ShadowNode> shadowNode);
 
   // The below method needs to be implemented out-of-line in order for the class
   // to have at least one "key function" (see
