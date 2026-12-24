@@ -25,8 +25,22 @@
 #import <React/RCTComponentViewRegistry.h>
 #import <React/RCTConversions.h>
 #import <React/RCTMountingTransactionObserverCoordinator.h>
+#import <React/RCTSurfaceTouchHandler.h>
 
 using namespace facebook::react;
+
+static UIView *RCTTouchRootViewForView(UIView *view)
+{
+  for (UIView *ancestor = view; ancestor != nil; ancestor = ancestor.superview) {
+    for (UIGestureRecognizer *recognizer in ancestor.gestureRecognizers) {
+      if ([recognizer isKindOfClass:[RCTSurfaceTouchHandler class]]) {
+        return ancestor;
+      }
+    }
+  }
+
+  return nil;
+}
 
 static SurfaceId RCTSurfaceIdForView(UIView *view)
 {
@@ -360,8 +374,9 @@ static void RCTPerformMountInstructions(
 
   // By convention, all coordinates, whether they be touch coordinates, or
   // measurement coordinates are with respect to the root view.
+  UIView *touchRootView = RCTTouchRootViewForView(view) ?: rootView;
   CGRect frame = view.frame;
-  CGRect globalBounds = [view convertRect:view.bounds toView:rootView];
+  CGRect globalBounds = [view convertRect:view.bounds toView:touchRootView];
 
   callback(
            folly::dynamic::array(frame.origin.x,
