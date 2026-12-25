@@ -51,6 +51,12 @@ static NSString *kBundlePath = @"js/RNTesterApp.ios";
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
 {
+  // Launch with `-ShadowNodeMemoryPressure YES` to report shadow node memory to
+  // the JS runtime.
+  if ([[NSUserDefaults standardUserDefaults] boolForKey:@"ShadowNodeMemoryPressure"]) {
+    setenv("RN_SHADOW_NODE_MEMORY_PRESSURE", "1", 1);
+  }
+
   self.reactNativeFactory = [[RCTReactNativeFactory alloc] initWithDelegate:self];
 #if USE_OSS_CODEGEN
   self.dependencyProvider = [RCTAppDependencyProvider new];

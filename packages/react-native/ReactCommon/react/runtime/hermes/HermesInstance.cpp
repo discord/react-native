@@ -7,6 +7,7 @@
 
 #include "HermesInstance.h"
 
+#include <glog/logging.h>
 #include <hermes/inspector-modern/chrome/HermesRuntimeTargetDelegate.h>
 #include <jsi/jsilib.h>
 #include <jsinspector-modern/InspectorFlags.h>
@@ -142,7 +143,18 @@ std::unique_ptr<JSRuntime> HermesInstance::createJSRuntime(
                       .withMaxHeapSize(3072 << 20)
                       .withOccupancyTarget(
                           useOccupancyTargetExperiment ? 0.75 : 0.5)
-                      .withName("RNBridgeless");
+                      .withName("RNBridgeless")
+                      .withAnalyticsCallback(
+                          [](const ::hermes::vm::GCAnalyticsEvent& event) {
+                            LOG(INFO)
+                                << "[Hermes GC] kind=" << event.collectionType
+                                << " cause=" << event.cause
+                                << " duration_ms=" << event.duration.count()
+                                << " heap_before=" << event.size.before
+                                << " heap_after=" << event.size.after
+                                << " external_before=" << event.external.before
+                                << " external_after=" << event.external.after;
+                          });
 
   if (allocInOldGenBeforeTTI) {
     // For the next two arguments: avoid GC before TTI

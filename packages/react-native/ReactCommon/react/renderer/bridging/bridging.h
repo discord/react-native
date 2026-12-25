@@ -39,6 +39,9 @@ struct Bridging<std::shared_ptr<const ShadowNode>> {
   static jsi::Value toJs(jsi::Runtime &rt, const std::shared_ptr<const ShadowNode> &value)
   {
     jsi::Object obj(rt);
+    if (isShadowNodeMemoryPressureEnabled()) {
+      obj.setExternalMemoryPressure(rt, getShadowNodeExternalMemoryPressureForJSExport(value));
+    }
     obj.setNativeState(rt, std::make_shared<ShadowNodeWrapper>(value));
     return obj;
   }
